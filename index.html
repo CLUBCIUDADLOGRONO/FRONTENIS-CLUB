@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Frontenis Club · Reservas y Liga</title>
+  <meta name="theme-color" content="#782241" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <script>
+    const APP_CREDENTIALS = {
+      SUPABASE_URL: "",
+      SUPABASE_ANON_KEY: "",
+      EMAILJS_PUBLIC_KEY: "",
+      EMAILJS_SERVICE_ID: "",
+      EMAILJS_TEMPLATE_ID: ""
+    };
+  </script>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl overflow-hidden bg-white shadow-inner flex items-center justify-center border border-rose-800/40">
+          <img src="./icon-192.png" alt="Escudo" onerror="this.style.display='none'" class="w-full h-full object-cover" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="header-club-name" class="font-extrabold text-lg tracking-tight leading-none">Club Frontenis</h1>
+            <span id="header-active-league-badge" class="text-[11px] font-bold tracking-wide bg-rose-900/90 text-rose-100 border border-rose-500/40 px-2.5 py-0.5 rounded-full">Liga de Otoño</span>
+            <span id="demo-badge" class="hidden text-[10px] uppercase font-bold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">Modo Local</span>
+          </div>
+          <p id="header-subtitle" class="text-xs text-slate-400 mt-0.5">Reserva de entrenamientos y Liga</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <button type="button" onclick="openPublicCalendarioModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i data-lucide="calendar-days" class="w-4 h-4 text-violet-400"></i>
+          <span>Calendario</span>
+        </button>
+
+        <button type="button" onclick="openPublicEquiposModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i data-lucide="shield" class="w-4 h-4 text-rose-400"></i>
+          <span>Equipos</span>
+        </button>
+
+        <button type="button" onclick="openClasificacionModal(false)" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-400"></i>
+          <span>Clasificación</span>
+        </button>
+
+        <button type="button" onclick="openDocsModal(false)" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i data-lucide="file-text" class="w-4 h-4 text-sky-400"></i>
+          <span>Documentación</span>
+        </button>
+
+        <button type="button" onclick="openMyBookingsModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-400"></i>
+          <span>Mis Reservas</span>
+        </button>
+
+        <button type="button" id="btn-admin-toggle" onclick="handleAdminButtonClick()" title="Panel Administrador" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+          <i id="icon-admin-lock" data-lucide="lock" class="w-4 h-4 text-amber-400"></i>
+          <span id="text-admin-btn" class="hidden sm:inline">Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- PANEL EXCLUSIVO ADMINISTRADOR -->
+    <section id="admin-toolbar" class="hidden bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-slate-800 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="font-bold text-base sm:text-lg text-white">Panel de Control · Administrador</h2>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Equipos, clasificación, partidos de liga, resultados a 3 sets, aplazamientos y documentación.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openLigasModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            Gestión de Ligas
+          </button>
+          <button type="button" onclick="openEquiposModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="shield" class="w-4 h-4"></i>
+            Equipos y Comodines
+          </button>
+          <button type="button" onclick="openClasificacionModal(true)" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            Clasificación
+          </button>
+          <button type="button" onclick="openLigaModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-rose-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="trophy" class="w-4 h-4"></i>
+            Partidos de Liga
+          </button>
+          <button type="button" onclick="openAplazadosModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+            Partidos Aplazados
+          </button>
+          <button type="button" onclick="openBajasModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="user-x" class="w-4 h-4"></i>
+            Control de Bajas
+          </button>
+          <button type="button" onclick="openDocsModal(true)" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="folder-up" class="w-4 h-4"></i>
+            Documentación
+          </button>
+          <button type="button" onclick="openConfigModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition">
+            <i data-lucide="settings" class="w-4 h-4 text-sky-400"></i>
+            Reglas y Horarios
+          </button>
+          <button type="button" onclick="openPdfExportModal()" class="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex items-center justify-between bg-slate-800 rounded-xl p-1.5 border border-slate-700">
+          <button type="button" onclick="changeAdminWeek(-1)" class="p-2 hover:bg-slate-700 rounded-lg text-slate-300 transition" title="Semana anterior">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="px-4 text-center">
+            <span id="admin-week-code" class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">SEMANA ISO</span>
+            <span id="admin-week-range" class="text-sm font-semibold text-white">Cargando...</span>
+          </div>
+          <button type="button" onclick="changeAdminWeek(1)" class="p-2 hover:bg-slate-700 rounded-lg text-slate-300 transition" title="Semana siguiente">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80">
+          <i data-lucide="trophy" class="w-5 h-5 text-amber-400 shrink-0"></i>
+          <span id="admin-active-league-label" class="text-base sm:text-lg font-extrabold tracking-tight text-amber-300 truncate">Liga de Otoño</span>
+        </div>
+
+        <button type="button" onclick="copyWhatsAppWeekLink()" class="flex items-center justify-center gap-2 bg-rose-900 hover:bg-rose-800 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-md transition">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          <span>Copiar enlace de esta semana para WhatsApp</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- CABECERA DE LA SEMANA ACTIVA -->
+    <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-900" id="week-badge">Semana Actual</span>
+          <span class="text-xs font-medium text-slate-500" id="week-iso-label"></span>
+        </div>
+        <h2 id="week-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Lunes a Domingo</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5" id="rules-summary">
+          Máx. 5 jugadores/hora · Máx. 2 horas/semana por jugador
+        </p>
+      </div>
+
+      <div id="day-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0"></div>
+    </section>
+
+    <!-- PARRILLA DE DÍAS Y HORARIOS -->
+    <section id="schedule-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch"></section>
+
+  </main>
+
+  <footer class="max-w-7xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-400">
+    <p>Sistema de Gestión de Pista · Acceso rápido desde móvil y ordenador</p>
+  </footer>
+
+  <!-- MODAL GESTIÓN DE LIGAS Y ARCHIVO -->
+  <div id="modal-gestion-ligas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-4xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Temporadas y Archivo</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Gestión de Ligas</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-gestion-ligas')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- LIGA ACTIVA -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">Liga Activa</span>
+            <h4 id="active-league-name-label" class="text-base font-extrabold text-slate-900 mt-1">Liga de Otoño</h4>
+            <p id="active-league-stats" class="text-xs text-slate-500">0 divisiones · 0 equipos · 0 partidos</p>
+          </div>
+          <button type="button" onclick="openCloseLeagueConfirmModal()" class="inline-flex items-center gap-1.5 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition shrink-0">
+            <i data-lucide="archive" class="w-4 h-4"></i>
+            Cerrar y archivar liga
+          </button>
+        </div>
+
+        <form onsubmit="submitNewLeagueAdmin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-200">
+          <input type="text" id="new-league-name" required placeholder="Nombre nueva liga (ej. Liga de Invierno)..." class="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
+          <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-xl transition">Renombrar / Crear liga</button>
+        </form>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200 text-xs">
+          <span class="font-semibold text-slate-600">Contraseña específica para cerrar ligas:</span>
+          <div class="flex items-center gap-2">
+            <input type="text" id="league-close-pass-cfg" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono w-36" />
+            <button type="button" onclick="saveLeagueClosePassword()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs">Guardar clave</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIGAS ARCHIVADAS -->
+      <div class="space-y-3">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Ligas Archivadas (Histórico)</h4>
+        <div id="archived-leagues-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- VISOR DE LIGA ARCHIVADA -->
+      <div id="archived-league-viewer" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+          <div>
+            <span class="text-[10px] font-bold uppercase bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">Solo lectura</span>
+            <h5 id="arch-viewer-title" class="text-sm font-extrabold text-slate-900 mt-1">Liga</h5>
+          </div>
+          <button type="button" onclick="closeArchivedLeagueViewer()" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700">Cerrar vista</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="font-bold text-slate-700">División:</label>
+          <select id="arch-division-select" onchange="renderArchivedLeagueStandings()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
+        </div>
+
+        <div id="arch-standings-container" class="overflow-x-auto border border-slate-200 rounded-xl bg-white"></div>
+
+        <div class="space-y-1.5">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Partidos archivados</p>
+          <div id="arch-matches-container" class="space-y-1.5 max-h-56 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR CIERRE DE LIGA CON CONTRASEÑA -->
+  <div id="modal-close-league-pass" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Acción protegida</span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Cerrar y Archivar Liga</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-close-league-pass')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Se guardará una copia completa de <strong id="close-league-target-name">esta liga</strong> en el archivo histórico y se resetearán los equipos y partidos activos para empezar una liga nueva en blanco.
+      </p>
+      <form onsubmit="confirmCloseAndArchiveLeague(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña de cierre de liga *</label>
+          <input type="password" id="close-league-pass-input" required placeholder="Introduce la contraseña de cierre..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <p class="text-[11px] text-slate-400 mt-1">Por defecto: <strong>cerrar1234</strong> (puedes cambiarla en Gestión de Ligas).</p>
+        </div>
+        <div class="pt-1 flex gap-2">
+          <button type="button" onclick="closeModal('modal-close-league-pass')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs">Cancelar</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs shadow">Archivar y Resetear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CALENDARIO PÚBLICO DE LIGA -->
+  <div id="modal-calendario-publico" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-4xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span id="cal-modal-league-label" class="text-xs font-bold uppercase tracking-wider text-violet-700">Liga Activa</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Calendario de Partidos de Liga</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-calendario-publico')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="cal-division-filter" onchange="renderPublicCalendarioUI()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"></select>
+          <select id="cal-status-filter" onchange="renderPublicCalendarioUI()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            <option value="TODOS">Todos los partidos</option>
+            <option value="PENDIENTES">Solo pendientes</option>
+            <option value="FINALIZADOS">Solo finalizados</option>
+            <option value="APLAZADOS">Solo aplazados</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-500">Todos los fines de semana y reprogramados</p>
+      </div>
+
+      <div id="public-calendario-container" class="space-y-4 max-h-[58vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL EQUIPOS PÚBLICO (SIN EDADES) -->
+  <div id="modal-equipos-publico" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-4xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-800">Competición</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Equipos de la Liga</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-equipos-publico')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="public-equipos-division" class="text-xs font-bold text-slate-700">División:</label>
+          <select id="public-equipos-division" onchange="renderPublicEquiposUI()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+            <option value="TODAS">Todas las divisiones</option>
+            <option value="Primera División">Primera División</option>
+            <option value="Segunda División">Segunda División</option>
+            <option value="Tercera División - Grupo 1">Tercera División - Grupo 1</option>
+            <option value="Tercera División - Grupo 2">Tercera División - Grupo 2</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-500">Consulta pública de equipos y participantes</p>
+      </div>
+
+      <div id="public-equipos-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CLASIFICACIÓN -->
+  <div id="modal-clasificacion" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-5xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Tabla Oficial por Divisiones</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Clasificación de Liga</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-clasificacion')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-700">División:</label>
+          <select id="clasificacion-division-select" onchange="renderClasificacionUI()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+            <option value="Primera División">Primera División</option>
+            <option value="Segunda División">Segunda División</option>
+            <option value="Tercera División - Grupo 1">Tercera División - Grupo 1</option>
+            <option value="Tercera División - Grupo 2">Tercera División - Grupo 2</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-500">Victoria: 2 pts · Derrota: 1 pt · No presentado: 0 pts</p>
+      </div>
+
+      <div id="clasificacion-table-container" class="overflow-x-auto border border-slate-200 rounded-xl"></div>
+
+      <div id="clasificacion-admin-panel" class="hidden space-y-3 border-t border-slate-200 pt-4">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Actas de Liga · Resultados y No Presentados (Admin)</h4>
+        <div id="clasificacion-matches-admin" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-[11px] text-slate-600 space-y-1">
+        <p class="font-bold text-slate-800">Normativa y criterios de desempate aplicados automáticamente:</p>
+        <p>1. Puntos en enfrentamientos directos entre implicados · 2. Diferencia de sets (SG - SP) entre implicados · 3. Diferencia de tantos (TG - TP) entre implicados · 4. Menor media de edad de jugadores participantes.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GESTIÓN DE EQUIPOS DE LIGA -->
+  <div id="modal-gestion-equipos" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-700">Clubes, Dúos y Tríos</span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Gestión de Equipos, Participantes y Comodines</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-gestion-equipos')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" id="tab-eq-gestion" onclick="switchEquiposTab('gestion')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition">Gestión y Registro</button>
+          <button type="button" id="tab-eq-comodines" onclick="switchEquiposTab('comodines')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Resumen Comodines</button>
+        </div>
+        <button type="button" id="btn-download-comodines-pdf" onclick="downloadComodinesPDF()" class="hidden items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow transition">
+          <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+          Descargar PDF
+        </button>
+      </div>
+
+      <div id="eq-panel-gestion" class="space-y-5">
+      <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-extrabold uppercase tracking-wider text-amber-950">Divisiones / Categorías</span>
+          <span class="text-[11px] text-amber-800">Añade nuevas o renombra las existentes</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="new-division-name" placeholder="Nueva división (ej. División de Honor)..." class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs" />
+          <button type="button" onclick="addDivisionAdmin()" class="bg-amber-700 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition shrink-0">+ Añadir división</button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1 border-t border-amber-200/80">
+          <select id="rename-division-select" class="sm:w-56 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-semibold"></select>
+          <input type="text" id="rename-division-input" placeholder="Nuevo nombre para esa división..." class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs" />
+          <button type="button" onclick="renameDivisionAdmin()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition shrink-0">Renombrar</button>
+        </div>
+      </div>
+
+      <form onsubmit="submitEquipoAdmin(event)" class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3.5">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Añadir Nuevo Equipo</h4>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">División *</label>
+            <select id="eq-division" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+              <option value="Primera División">Primera División</option>
+              <option value="Segunda División">Segunda División</option>
+              <option value="Tercera División - Grupo 1">Tercera División - Grupo 1</option>
+              <option value="Tercera División - Grupo 2">Tercera División - Grupo 2</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Equipo *</label>
+            <input type="text" id="eq-nombre" required placeholder="Ej. Frontenis Club A" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Modalidad *</label>
+            <select id="eq-tipo" required onchange="toggleEqPlayer3Field()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+              <option value="Dúo">Dúo (2 comodines de 14 días)</option>
+              <option value="Trío">Trío (0 comodines aplazamiento)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-700">Participantes y edades (para desempate por media de edad)</label>
+            <span id="eq-edad-media-preview" class="text-[11px] font-bold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-full">Media: —</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="eq-p1-nombre" required oninput="updateEqAgePreview()" placeholder="Jugador/a 1 (Nombre y apellidos) *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <input type="number" id="eq-p1-edad" required min="8" max="99" oninput="updateEqAgePreview()" placeholder="Edad Jugador/a 1 *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="eq-p2-nombre" required oninput="updateEqAgePreview()" placeholder="Jugador/a 2 (Nombre y apellidos) *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <input type="number" id="eq-p2-edad" required min="8" max="99" oninput="updateEqAgePreview()" placeholder="Edad Jugador/a 2 *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+          <div id="eq-p3-row" class="hidden grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="eq-p3-nombre" oninput="updateEqAgePreview()" placeholder="Jugador/a 3 (Nombre y apellidos)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <input type="number" id="eq-p3-edad" min="8" max="99" oninput="updateEqAgePreview()" placeholder="Edad Jugador/a 3" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs px-4 py-2 rounded-xl shadow transition">+ Guardar Equipo</button>
+        </div>
+      </form>
+
+      <div class="space-y-3">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Equipos Registrados, Participantes y Comodines</h4>
+        <div id="equipos-list-container" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
+      </div>
+      </div>
+
+      <div id="eq-panel-comodines" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-xl px-4 py-3 text-xs text-sky-950">
+          <span class="font-bold">Estado visual de comodines por equipo</span>
+          <span class="text-[11px] text-sky-800">Dúo: máx. 2 normales · Trío: 0 normales · Lesión: 1 justificable</span>
+        </div>
+        <div id="comodines-resumen-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[55vh] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DOCUMENTACIÓN -->
+  <div id="modal-documentacion" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-4xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-700">Normativa y Archivos</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Documentación del Club</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-documentacion')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div id="docs-admin-dropzone-wrap" class="hidden space-y-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Subir Normativa o Archivos (Admin)</h4>
+            <p class="text-[11px] text-slate-500">PDF, imágenes, Word o texto.</p>
+          </div>
+          <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Elegir archivo
+            <input type="file" id="docs-file-input" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.txt" class="hidden" onchange="handleDocsFiles(this.files)" />
+          </label>
+        </div>
+        <div id="docs-dropzone" ondragover="event.preventDefault(); this.classList.add('border-rose-700','bg-rose-50/60');" ondragleave="this.classList.remove('border-rose-700','bg-rose-50/60');" ondrop="handleDocsDrop(event)" class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center transition cursor-pointer bg-white" onclick="document.getElementById('docs-file-input').click()">
+          <i data-lucide="file-up" class="w-7 h-7 mx-auto text-slate-400 mb-1.5"></i>
+          <p class="text-xs font-bold text-slate-700">Arrastra aquí tu PDF de normativa u otros archivos</p>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Archivos Disponibles</h4>
+        <div id="docs-list-container" class="space-y-2"></div>
+      </div>
+
+      <div id="docs-viewer-wrap" class="hidden space-y-2 border-t border-slate-200 pt-4">
+        <div class="flex items-center justify-between gap-2">
+          <p id="docs-viewer-title" class="text-sm font-extrabold text-slate-900 truncate">Vista previa</p>
+          <div class="flex items-center gap-2">
+            <a id="docs-viewer-download" download class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800">Descargar</a>
+            <button type="button" onclick="closeDocsViewer()" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-600">Cerrar visor</button>
+          </div>
+        </div>
+        <iframe id="docs-viewer-frame" class="w-full h-[55vh] rounded-xl border border-slate-200 bg-slate-50"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONTROL DE BAJAS -->
+  <div id="modal-bajas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-5xl w-[96vw] p-5 sm:p-7 shadow-2xl space-y-5 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Auditoría y Disciplina</span>
+          <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">Control de Bajas y Sanciones</h3>
+        </div>
+        <button type="button" onclick="closeModal('modal-bajas')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-2">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-rose-900 flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i> Jugadores Sancionados Activos</h4>
+        <div id="active-sanctions-container" class="space-y-2"></div>
+      </div>
+      <hr class="border-slate-200" />
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Historial de Bajas</h4>
+            <p class="text-[11px] text-slate-500">Busca por nombre, apellidos o correo y detecta bajas tardías (&lt;24h).</p>
+          </div>
+          <button type="button" onclick="clearNonSanctionedBajas()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">Limpiar (mantener sancionados)</button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
+            <button type="button" id="tab-bajas-detail" onclick="switchBajasTab('detail')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition">Detalle de bajas</button>
+            <button type="button" id="tab-bajas-summary" onclick="switchBajasTab('summary')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Resumen por jugador</button>
+          </div>
+          <button type="button" onclick="document.getElementById('bajas-origin-select').value = 'tardia24'; filterBajasNow();" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold transition">Ver solo bajas &lt;24h</button>
+        </div>
+        <div class="flex flex-col lg:flex-row gap-2">
+          <div class="flex-1 flex gap-1.5">
+            <input type="text" id="bajas-filter-query" placeholder="Nombre, apellidos o correo..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-rose-800 outline-none" />
+            <button type="button" id="bajas-filter-btn" onclick="filterBajasNow()" class="px-4 py-2.5 rounded-xl bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold transition shrink-0">Buscar</button>
+            <button type="button" onclick="clearBajasSearch()" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition shrink-0">Ver todos</button>
+          </div>
+          <select id="bajas-scope-select" onchange="filterBajasNow()" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            <option value="all">Todo el historial</option>
+            <option value="week">Solo esta semana</option>
+          </select>
+          <select id="bajas-origin-select" onchange="filterBajasNow()" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            <option value="all">Todos los orígenes</option>
+            <option value="jugador">Solo bajas del jugador</option>
+            <option value="tardia24">Baja voluntaria &lt;24h</option>
+            <option value="admin">Solo quitados por Admin</option>
+          </select>
+        </div>
+        <div id="bajas-stats-banner" class="hidden rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 space-y-1.5"></div>
+        <div id="bajas-list-container" class="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RESERVA -->
+  <div id="modal-book" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between">
+        <div><span class="text-xs font-bold uppercase tracking-wider text-rose-900">Nueva Reserva</span><h3 id="book-modal-slot" class="text-lg font-extrabold text-slate-900 mt-0.5">Lunes · 17:00 - 18:00</h3></div>
+        <button type="button" onclick="closeModal('modal-book')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-xs text-slate-600 space-y-1">
+        <p class="font-semibold text-slate-700">Jugadores apuntados en esta hora (<span id="book-modal-count">0/5</span>):</p>
+        <p id="book-modal-players" class="text-slate-500 italic">Nadie apuntado todavía</p>
+      </div>
+      <form id="form-book" onsubmit="submitBooking(event)" class="space-y-3.5">
+        <input type="hidden" id="book-date" /><input type="hidden" id="book-hour" />
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">Nombre y Apellidos *</label><input type="text" id="book-name" required placeholder="Ej. Carlos Martínez" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" /></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">Correo Electrónico *</label><input type="email" id="book-email" required placeholder="carlos@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" /></div>
+        <div class="pt-2 flex gap-2"><button type="button" onclick="closeModal('modal-book')" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm">Cancelar</button><button type="submit" id="btn-submit-book" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-900 hover:bg-rose-800 text-white font-bold text-sm shadow">Confirmar Plaza</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL MIS RESERVAS -->
+  <div id="modal-my-bookings" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between">
+        <div><span class="text-xs font-bold uppercase tracking-wider text-rose-900">Autogestión</span><h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Mis Reservas de la Semana</h3></div>
+        <button type="button" onclick="closeModal('modal-my-bookings')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex gap-2"><input type="email" id="search-email-input" placeholder="Introduce tu correo electrónico..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" /><button type="button" onclick="searchMyBookings()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-4 py-2.5 rounded-xl">Buscar</button></div>
+      <p id="cancel-policy-note" class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">Puedes anular tus reservas hasta 2 horas antes.</p>
+      <div id="my-bookings-list" class="space-y-2.5 max-h-72 overflow-y-auto"><p class="text-center text-xs text-slate-400 py-4">Escribe tu correo arriba para ver tus horas.</p></div>
+    </div>
+  </div>
+
+  <!-- MODAL ADMIN LOGIN -->
+  <div id="modal-admin-login" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-slate-900">Acceso Administrador</h3><button type="button" onclick="closeModal('modal-admin-login')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-3">
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">Contraseña Admin</label><input type="password" id="admin-pass-input" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" /><p class="text-[11px] text-slate-400 mt-1">Por defecto: <strong>admin1234</strong></p></div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">Entrar al Panel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ADMIN SLOT -->
+  <div id="modal-admin-slot" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between"><div><span class="text-xs font-bold uppercase tracking-wider text-amber-600">Gestión de Franja</span><h3 id="admin-slot-title" class="text-lg font-extrabold text-slate-900 mt-0.5">Martes · 18:00</h3></div><button type="button" onclick="closeModal('modal-admin-slot')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <input type="hidden" id="admin-slot-date" /><input type="hidden" id="admin-slot-hour" />
+      <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 space-y-2.5">
+        <label class="block text-xs font-bold text-rose-900">Bloquear pista por Partido Aplazado</label>
+        <input type="text" id="admin-block-reason" placeholder="Ej. Partido Aplazado: Equipo A vs Equipo B" class="w-full px-3 py-2 rounded-lg border border-rose-300 text-sm" />
+        <div class="flex gap-2"><button type="button" onclick="saveSlotBlock()" class="flex-1 bg-rose-600 text-white text-xs font-bold py-2 rounded-lg">Guardar Bloqueo</button><button type="button" id="btn-unblock-slot" onclick="removeSlotBlock()" class="hidden bg-white text-slate-700 border border-slate-300 text-xs font-bold py-2 rounded-lg">Desbloquear</button></div>
+      </div>
+      <div class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Jugadores apuntados</h4><div id="admin-slot-players-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div></div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIG (REGLAS Y HORARIOS) -->
+  <div id="modal-config" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3"><h3 class="text-lg font-extrabold text-slate-900">Reglas y Horarios</h3><button type="button" onclick="closeModal('modal-config')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="saveClubConfig(event)" class="space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">Configurando la <strong id="cfg-week-label">Semana Actual</strong> hora por hora para cada día.</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Club</label><input type="text" id="cfg-name" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Contraseña Admin</label><input type="text" id="cfg-pass" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+        </div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Días y Horas independientes</label><div id="cfg-days-schedule-list" class="space-y-2.5 border border-slate-200 rounded-xl p-3 bg-slate-50/70"></div></div>
+        <div class="grid grid-cols-3 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Plazas/Hora</label><input type="number" id="cfg-spots" min="1" max="20" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Máx. Horas/Sem</label><input type="number" id="cfg-max-week" min="1" max="10" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Antelación (h)</label><input type="number" id="cfg-cancel-hours" min="0" max="72" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+        </div>
+        <div class="pt-2 flex gap-2"><button type="button" onclick="closeModal('modal-config')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm">Cancelar</button><button type="submit" class="flex-1 py-2.5 rounded-xl bg-rose-900 text-white font-bold text-sm shadow">Guardar Esta Semana</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL LIGA -->
+  <div id="modal-gestion-liga" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3"><div><span class="text-xs font-bold uppercase tracking-wider text-rose-700">Organización de Fin de Semana</span><h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Partidos de Liga por Divisiones (1h 15m)</h3></div><button type="button" onclick="closeModal('modal-gestion-liga')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="submitLigaMatchAdmin(event)" class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-3">
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Añadir Nuevo Encuentro de Liga</h4>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">División / Grupo *</label><select id="liga-division" required onchange="updateLigaTeamsDropdowns()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="Primera División">Primera División</option><option value="Segunda División">Segunda División</option><option value="Tercera División - Grupo 1">Tercera División - Grupo 1</option><option value="Tercera División - Grupo 2">Tercera División - Grupo 2</option></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Día del Fin de Semana *</label><select id="liga-dia-select" required onchange="updateLigaSlotsDropdown()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"></select></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Franja (1h 15m) *</label><select id="liga-hora-select" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Local *</label><select id="liga-equipo-local" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="">Selecciona equipo</option></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Visitante *</label><select id="liga-equipo-visitante" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="">Selecciona equipo</option></select></div>
+        </div>
+        <div class="pt-1 flex justify-end"><button type="submit" class="bg-rose-900 hover:bg-rose-800 text-white font-bold text-xs px-4 py-2 rounded-xl shadow transition">+ Añadir Partido de Liga</button></div>
+      </form>
+      <div class="space-y-3"><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Partidos Programados esta Semana</h4><div id="liga-matches-grouped-list" class="space-y-3 max-h-60 overflow-y-auto"></div></div>
+    </div>
+  </div>
+
+  <!-- MODAL FINALIZAR PARTIDO -->
+  <div id="modal-finalizar-partido" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3"><div><span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Acta del Encuentro · 3 Sets</span><h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Finalizar Partido y Resultado</h3></div><button type="button" onclick="closeModal('modal-finalizar-partido')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="submitFinalizarPartido(event)" class="space-y-3.5">
+        <input type="hidden" id="fin-date" /><input type="hidden" id="fin-hour" />
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950">
+          <p class="font-bold" id="fin-match-title">Partido</p>
+          <p id="fin-match-sync-note" class="text-indigo-800/80 mt-0.5">Introduce los tantos de cada equipo en cada set (ej. 15-11) o marca si hubo incomparecencia.</p>
+        </div>
+
+        <div class="bg-rose-50/80 border border-rose-200 rounded-xl p-3 space-y-1.5 text-xs">
+          <label for="fin-no-presentado" class="block font-bold text-rose-900">¿Algún equipo no se ha presentado? (0 pts)</label>
+          <select id="fin-no-presentado" onchange="toggleFinSetsRequired()" class="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-xs font-semibold text-slate-800">
+            <option value="">No · Partido disputado con normalidad</option>
+            <option id="fin-np-local-opt" value="local">Sí · Local no se ha presentado</option>
+            <option id="fin-np-visitante-opt" value="visitante">Sí · Visitante no se ha presentado</option>
+          </select>
+        </div>
+
+        <div id="fin-sets-wrapper" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-slate-700">1.er Set *</span>
+              <span class="fin-teams-header text-[10px] font-extrabold text-indigo-800 truncate">Local vs Visitante</span>
+            </div>
+            <input type="text" id="fin-set1" required placeholder="Ej. 15-11" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-center font-bold text-sm" />
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-slate-700">2.º Set *</span>
+              <span class="fin-teams-header text-[10px] font-extrabold text-indigo-800 truncate">Local vs Visitante</span>
+            </div>
+            <input type="text" id="fin-set2" required placeholder="Ej. 15-9" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-center font-bold text-sm" />
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-slate-700">3.er Set</span>
+              <span class="fin-teams-header text-[10px] font-extrabold text-indigo-800 truncate">Local vs Visitante</span>
+            </div>
+            <input type="text" id="fin-set3" placeholder="Opcional" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-center font-bold text-sm" />
+          </div>
+        </div>
+
+        <div id="fin-locked-banner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex items-center justify-between gap-2">
+          <span class="font-semibold">Este partido ya está <strong>Finalizado</strong>. Pulsa <strong>Modificar</strong> para desbloquear los campos.</span>
+          <button type="button" id="btn-unlock-fin" onclick="unlockFinalizarForm()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shrink-0">Modificar</button>
+        </div>
+        <div class="pt-2 flex flex-wrap gap-2">
+          <button type="button" onclick="closeModal('modal-finalizar-partido')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs">Cerrar</button>
+          <button type="submit" id="btn-save-fin" class="flex-1 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white font-bold text-xs shadow">Guardar y Finalizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL APLAZAR -->
+  <div id="modal-aplazar-partido" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-slate-900">Aplazar Encuentro</h3><button type="button" onclick="closeModal('modal-aplazar-partido')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="submitAplazarPartido(event)" class="space-y-3.5">
+        <input type="hidden" id="aplaz-date" /><input type="hidden" id="aplaz-hour" />
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900"><p class="font-bold" id="aplaz-match-title">Partido</p><p class="mt-1">Al aplazar este partido, la pista quedará libre y se registrará en aplazados.</p></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1">Motivo del aplazamiento *</label><select id="aplaz-tipo-comodin" required onchange="toggleEquipoSolicitante()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"><option value="normal">Comodín Normal de Equipo (Plazo: 14 días)</option><option value="lesion">Comodín de Lesión con Justificante (Plazo: 21 días)</option><option value="externo">Condiciones externas al juego (Sin coste de comodín)</option></select></div>
+        <div id="aplaz-equipo-container"><label class="block text-xs font-bold text-slate-700 mb-1">¿Qué equipo solicita usar el comodín? *</label><select id="aplaz-equipo-solicitante" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"></select></div>
+        <div class="pt-2 flex gap-2"><button type="button" onclick="closeModal('modal-aplazar-partido')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs">Cancelar</button><button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow">Confirmar Aplazamiento</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL APLAZADOS -->
+  <div id="modal-listado-aplazados" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3"><div><span class="text-xs font-bold uppercase tracking-wider text-amber-600">Control de Calendario</span><h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Listado de Partidos Aplazados y Reprogramación</h3></div><button type="button" onclick="closeModal('modal-listado-aplazados')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border"><span class="text-xs font-bold text-slate-700">Filtrar por División:</span><select id="filtro-division-aplazados" onchange="renderAplazadosListContent()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"><option value="TODAS">Todas las Divisiones</option><option value="Primera División">Primera División</option><option value="Segunda División">Segunda División</option><option value="Tercera División - Grupo 1">Tercera División - Grupo 1</option><option value="Tercera División - Grupo 2">Tercera División - Grupo 2</option></select></div>
+      <div id="aplazados-container" class="space-y-3 max-h-96 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PDF -->
+  <div id="modal-pdf-export" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-slate-900">Seleccionar Semanas para PDF</h3><button type="button" onclick="closeModal('modal-pdf-export')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <p class="text-xs text-slate-500">Marca las semanas del mes actual que deseas exportar juntas en un único informe PDF:</p>
+      <div id="pdf-weeks-checkboxes" class="space-y-2 max-h-56 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200"></div>
+      <div class="pt-2 flex gap-2"><button type="button" onclick="closeModal('modal-pdf-export')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs">Cancelar</button><button type="button" onclick="executeSelectedPdfExport()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow">Generar PDF Seleccionado</button></div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-medium border border-slate-700">
+    <span id="toast-msg">Mensaje</span>
+  </div>
+
+  <script>
+    let supabaseClient = null, isDemoMode = false, isAdmin = false;
+    let globalClubConfig = {
+      nombre_club: "Club Frontenis", admin_password: "admin1234", dias_habilitados: [1, 2, 3],
+      hora_inicio: 16, hora_fin: 21,
+      horarios_por_dia: {
+        1: { activo: true, horas: [16, 17, 18, 19, 20] }, 2: { activo: true, horas: [16, 17, 18, 19, 20] },
+        3: { activo: true, horas: [16, 17, 18, 19, 20] }, 4: { activo: false, horas: [] },
+        5: { activo: false, horas: [] }, 6: { activo: false, horas: [] }, 0: { activo: false, horas: [] }
+      },
+      plazas_por_hora: 5, max_reservas_semana: 2, margen_anulacion_horas: 2
+    };
+    const AVAILABLE_DAY_HOURS = [8,9,10,11,12,13,14,15,16,17,18,19,20,21,22];
+    const WEEKEND_LEAGUE_SLOTS = [
+      { value: 540, label: "09:00 - 10:15" }, { value: 615, label: "10:15 - 11:30" },
+      { value: 690, label: "11:30 - 12:45" }, { value: 765, label: "12:45 - 14:00" },
+      { value: 960, label: "16:00 - 17:15" }, { value: 1035, label: "17:15 - 18:30" },
+      { value: 1110, label: "18:30 - 19:45" }, { value: 1185, label: "19:45 - 21:00" }
+    ];
+
+    function getDivisionBadgeStyle(divisionName) {
+      if (divisionName.includes("Primera")) return { bg: "bg-amber-600", text: "text-white", border: "border-l-4 border-l-amber-500", hex: [217,119,6] };
+      if (divisionName.includes("Segunda")) return { bg: "bg-sky-700", text: "text-white", border: "border-l-4 border-l-sky-600", hex: [3,105,161] };
+      if (divisionName.includes("Grupo 1")) return { bg: "bg-emerald-700", text: "text-white", border: "border-l-4 border-l-emerald-600", hex: [4,120,87] };
+      if (divisionName.includes("Grupo 2")) return { bg: "bg-purple-700", text: "text-white", border: "border-l-4 border-l-purple-600", hex: [126,34,206] };
+      return { bg: "bg-rose-800", text: "text-white", border: "border-l-4 border-l-rose-700", hex: [159,18,57] };
+    }
+    function normalizeSlotValue(val, isWeekendSlot = false) { const n = parseInt(val, 10); return (isWeekendSlot && n < 60) ? n * 60 : n; }
+    function formatSlotRange(slotVal, isWeekendSlot = false) {
+      if (isWeekendSlot || slotVal >= 60) {
+        const s = slotVal < 60 ? slotVal * 60 : slotVal, e = s + 75;
+        return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")} - ${String(Math.floor(e/60)).padStart(2,"0")}:${String(e%60).padStart(2,"0")}`;
+      }
+      return `${String(slotVal).padStart(2,"0")}:00 - ${String(slotVal+1).padStart(2,"0")}:00`;
+    }
+    function getDaySchedule(dayOfWeek, cfg = clubConfig) {
+      if (dayOfWeek === 6 || dayOfWeek === 0) return { activo: true, horas: WEEKEND_LEAGUE_SLOTS.map(s => s.value) };
+      const entry = cfg.horarios_por_dia?.[dayOfWeek];
+      if (entry && Array.isArray(entry.horas)) return { activo: entry.activo && entry.horas.length > 0, horas: [...entry.horas].map(Number).sort((a,b)=>a-b) };
+      const activo = Array.isArray(cfg.dias_habilitados) && cfg.dias_habilitados.includes(dayOfWeek);
+      const fallback = [];
+      if (activo) for (let h = (cfg.hora_inicio||16); h < (cfg.hora_fin||21); h++) fallback.push(h);
+      return { activo: activo && fallback.length > 0, horas: fallback };
+    }
+
+    let clubConfig = { ...globalClubConfig }, currentMonday = null, weekBookings = [], weekCancelledBookings = [], activeSanctions = [], weekBlocks = [];
+    let bajasActiveQuery = "", bajasViewMode = "detail", clasificacionAdminMode = false, finEditingUnlocked = true;
+    const DAY_NAMES = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+    const MONTH_NAMES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (window.lucide) lucide.createIcons();
+      if (APP_CREDENTIALS.SUPABASE_URL && APP_CREDENTIALS.SUPABASE_ANON_KEY && window.supabase) {
+        supabaseClient = window.supabase.createClient(APP_CREDENTIALS.SUPABASE_URL, APP_CREDENTIALS.SUPABASE_ANON_KEY);
+      } else {
+        isDemoMode = true;
+        document.getElementById("demo-badge").classList.remove("hidden");
+        const saved = localStorage.getItem("demo_frontenis_config");
+        if (saved) globalClubConfig = { ...globalClubConfig, ...JSON.parse(saved) };
+      }
+      const weekParam = new URLSearchParams(window.location.search).get("semana");
+      if (weekParam && /^\d{4}-W\d{2}$/.test(weekParam)) currentMonday = getMondayFromISOWeek(weekParam);
+      else { const today = new Date(); if (today.getDay() === 0) today.setDate(today.getDate()+1); currentMonday = getMondayOfDate(today); }
+      if (sessionStorage.getItem("frontenis_admin") === "1") setAdminState(true);
+      syncAllDivisionSelects();
+      await fetchConfig();
+      await loadWeekData();
+    });
+
+    function getMondayOfDate(d) { const date = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const day = date.getDay(); return new Date(date.setDate(date.getDate() - day + (day===0?-6:1))); }
+    function formatDateYMD(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
+    function getISOWeekString(m) { const d = new Date(Date.UTC(m.getFullYear(), m.getMonth(), m.getDate())); const dn = d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()+4-dn); const ys = new Date(Date.UTC(d.getUTCFullYear(),0,1)); return `${d.getUTCFullYear()}-W${String(Math.ceil((((d-ys)/86400000)+1)/7)).padStart(2,"0")}`; }
+    function getMondayFromISOWeek(iso) { const [y,w] = iso.split("-W").map(Number); const s = new Date(y,0,1+(w-1)*7); const dow = s.getDay(); if (dow<=4) s.setDate(s.getDate()-dow+1); else s.setDate(s.getDate()+8-dow); return s; }
+    function addDays(date, days) { const r = new Date(date); r.setDate(r.getDate()+days); return r; }
+
+    async function fetchConfig() {
+      const iso = getISOWeekString(currentMonday);
+      if (!isDemoMode) {
+        const { data } = await supabaseClient.from("configuracion_club").select("*").eq("id", 1).single();
+        if (data) globalClubConfig = { ...globalClubConfig, ...data };
+        const { data: weekData } = await supabaseClient.from("configuracion_semanas").select("*").eq("semana_iso", iso).single();
+        clubConfig = weekData ? { ...globalClubConfig, ...weekData } : { ...globalClubConfig };
+      } else {
+        const savedGlobal = localStorage.getItem("demo_frontenis_config");
+        if (savedGlobal) globalClubConfig = { ...globalClubConfig, ...JSON.parse(savedGlobal) };
+        const savedWeeks = JSON.parse(localStorage.getItem("demo_frontenis_week_configs") || "{}");
+        clubConfig = savedWeeks[iso] ? { ...globalClubConfig, ...savedWeeks[iso] } : { ...globalClubConfig };
+      }
+      applyConfigToUI();
+    }
+    function updateActiveLeagueLabels() {
+      const meta = getActiveLeagueMeta();
+      const hdr = document.getElementById("header-active-league-badge");
+      if (hdr) hdr.textContent = meta.name;
+      const adm = document.getElementById("admin-active-league-label");
+      if (adm) adm.textContent = meta.name;
+      const cal = document.getElementById("cal-modal-league-label");
+      if (cal) cal.textContent = meta.name;
+    }
+    function applyConfigToUI() {
+      document.getElementById("header-club-name").textContent = clubConfig.nombre_club;
+      document.title = `${clubConfig.nombre_club} · Reservas`;
+      document.getElementById("rules-summary").textContent = `Máx. ${clubConfig.plazas_por_hora} jugadores/hora · Máx. ${clubConfig.max_reservas_semana} horas/semana por jugador`;
+      document.getElementById("cancel-policy-note").textContent = `Puedes anular tus reservas hasta ${clubConfig.margen_anulacion_horas} hora(s) antes del inicio del turno.`;
+      updateActiveLeagueLabels();
+    }
+
+    async function loadWeekData() {
+      const iso = getISOWeekString(currentMonday), sun = addDays(currentMonday, 6);
+      const startStr = formatDateYMD(currentMonday), endStr = formatDateYMD(sun);
+      const rangeText = `${currentMonday.getDate()} ${MONTH_NAMES[currentMonday.getMonth()]} – ${sun.getDate()} ${MONTH_NAMES[sun.getMonth()]} ${sun.getFullYear()}`;
+      document.getElementById("week-title").textContent = rangeText;
+      document.getElementById("week-iso-label").textContent = iso;
+      document.getElementById("admin-week-code").textContent = `SEMANA ${iso}`;
+      document.getElementById("admin-week-range").textContent = rangeText;
+      if (!isDemoMode) {
+        const [resB, resBl, resS] = await Promise.all([
+          supabaseClient.from("reservas").select("*").eq("semana_iso", iso),
+          supabaseClient.from("horarios_bloqueados").select("*").gte("fecha", startStr).lte("fecha", endStr),
+          supabaseClient.from("sanciones_jugadores").select("*").gt("fecha_fin", new Date().toISOString())
+        ]);
+        const rows = resB.data || [];
+        weekBookings = rows.filter(b => b.estado === "activa");
+        weekCancelledBookings = rows.filter(b => b.estado === "cancelada");
+        weekBlocks = resBl.data || [];
+        activeSanctions = resS.data || [];
+      } else {
+        const allB = JSON.parse(localStorage.getItem("demo_frontenis_bookings") || "[]");
+        weekBookings = allB.filter(b => b.semana_iso === iso && b.estado === "activa");
+        weekCancelledBookings = allB.filter(b => b.semana_iso === iso && b.estado === "cancelada");
+        weekBlocks = JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]").filter(bl => bl.fecha >= startStr && bl.fecha <= endStr);
+        activeSanctions = JSON.parse(localStorage.getItem("demo_frontenis_sanctions") || "[]").filter(s => new Date(s.fecha_fin) > new Date());
+      }
+      renderSchedule();
+    }
+
+    function formatSetsBadge(block) {
+      if (!block?.finalizado) return "";
+      const info = parseMatchTeamsFromMotivo(block.motivo || "");
+      const npSide = block.no_presentado;
+      const npTeam = npSide === "local" ? (info.local || "Equipo Local") : npSide === "visitante" ? (info.visitante || "Equipo Visitante") : "";
+      const setsTxt = block.resultado ? [block.resultado.set1, block.resultado.set2, block.resultado.set3].filter(Boolean).join(" · ") : "";
+      let html = "";
+      if (npTeam) html += `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-950 text-[11px] font-extrabold">No presentado: ${escapeHTML(npTeam)}</div>`;
+      if (setsTxt) html += `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-100 border border-indigo-200 text-indigo-950 text-[11px] font-extrabold flex justify-between"><span>Resultado:</span><span>${escapeHTML(setsTxt)}</span></div>`;
+      else if (npTeam) html += `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold">W.O. (0 pts)</div>`;
+      return html;
+    }
+
+    function renderSchedule() {
+      const container = document.getElementById("schedule-container"), pills = document.getElementById("day-pills");
+      container.innerHTML = ""; pills.innerHTML = "";
+      const now = new Date();
+      for (let offset = 0; offset < 7; offset++) {
+        const dayDate = addDays(currentMonday, offset), dow = dayDate.getDay(), dateStr = formatDateYMD(dayDate);
+        const isWeekend = (dow === 6 || dow === 0), daySched = getDaySchedule(dow), isDayEnabled = !isWeekend && daySched.activo;
+        const dayBlocks = weekBlocks.filter(b => b.fecha === dateStr);
+
+        const pill = document.createElement("a"); pill.href = `#day-${dateStr}`;
+        pill.className = `px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border ${isDayEnabled ? "bg-emerald-50 text-emerald-800 border-emerald-300" : isWeekend ? "bg-slate-100 text-slate-800 border-slate-300" : "bg-slate-100 text-slate-400 border-slate-200"}`;
+        pill.textContent = `${DAY_NAMES[dow].slice(0,3)} ${dayDate.getDate()}`; pills.appendChild(pill);
+
+        const col = document.createElement("div"); col.id = `day-${dateStr}`;
+        col.className = "bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col";
+        const hdrCls = isDayEnabled ? "bg-slate-900 text-white" : isWeekend ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500";
+        col.innerHTML = `<div class="px-4 py-3 ${hdrCls} flex items-center justify-between"><div><span class="font-extrabold text-sm block">${DAY_NAMES[dow]}</span><span class="text-xs opacity-75">${dayDate.getDate()} de ${MONTH_NAMES[dayDate.getMonth()]}</span></div><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white/15">${isDayEnabled?"Abierto":isWeekend?"Liga · 1h15m":"Cerrado"}</span></div><div class="p-3 space-y-2.5 flex-1" id="slots-${dateStr}"></div>`;
+        container.appendChild(col);
+        const slotsBox = col.querySelector(`#slots-${dateStr}`);
+
+        if (isWeekend) {
+          const sorted = [...dayBlocks].sort((a,b)=>normalizeSlotValue(a.hora,true)-normalizeSlotValue(b.hora,true));
+          if (!sorted.length && !isAdmin) slotsBox.innerHTML = `<div class="h-full min-h-[140px] flex items-center justify-center text-xs text-slate-400">Sin partidos programados</div>`;
+          else sorted.forEach(block => {
+            const info = parseMatchTeamsFromMotivo(block.motivo), style = getDivisionBadgeStyle(info.division);
+            const card = document.createElement("div");
+            card.className = `rounded-xl p-3 border space-y-1.5 bg-white border-slate-200 ${style.border}`;
+            card.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold">${formatSlotRange(block.hora,true)}</span><span class="text-[10px] font-bold uppercase ${style.bg} ${style.text} px-2 py-0.5 rounded-full">${escapeHTML(info.division)}</span></div><p class="text-xs font-bold">${escapeHTML(info.local)} vs ${escapeHTML(info.visitante)}</p>${formatSetsBadge(block)}${block.aplazado?`<p class="text-[10px] font-bold text-amber-800">${block.reprogramado_fecha?`↪ Movido al ${block.reprogramado_fecha}`:"⚠️ Partido aplazado (Pista liberada)"}</p>`:""}${isAdmin?`<div class="flex gap-1.5 pt-1"><button type="button" onclick="openFinalizarPartidoModal('${dateStr}',${block.hora})" class="flex-1 text-[11px] font-bold ${block.finalizado ? "bg-indigo-100 text-indigo-900 border-indigo-300" : "bg-slate-100 text-slate-800 border-slate-300"} border py-1 rounded-lg">${block.finalizado ? "Finalizado" : "Finalizar"}</button>${!block.aplazado&&!block.finalizado?`<button type="button" onclick="openAplazarModal('${dateStr}',${block.hora},'${escapeHTML(block.motivo).replace(/'/g,"\\'")}')" class="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-1 rounded-lg">Aplazar</button>`:""}<button type="button" onclick="quickDeleteLeagueMatch('${dateStr}',${block.hora})" class="text-[11px] font-bold text-rose-700 bg-white border border-rose-200 px-2 py-1 rounded-lg">Quitar</button></div>`:""}`;
+            slotsBox.appendChild(card);
+          });
+          if (isAdmin) { const btn = document.createElement("button"); btn.type="button"; btn.onclick=()=>openLigaModal(); btn.className="w-full mt-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 font-bold text-xs"; btn.textContent="+ Gestionar Partidos de Liga"; slotsBox.appendChild(btn); }
+          continue;
+        }
+
+        const dayItems = [];
+        const getBlockRange = (b) => {
+          const isMatch = b.hora >= 60;
+          const start = isMatch ? Number(b.hora) : Number(b.hora) * 60;
+          const end = start + (isMatch ? 75 : 60);
+          return { start, end, isMatch };
+        };
+
+        // Add all blocks for the day
+        dayBlocks.forEach(b => {
+          const r = getBlockRange(b);
+          dayItems.push({ type: "block", start: r.start, end: r.end, isMatch: r.isMatch, block: b });
+        });
+
+        // Add training hours ONLY if they do not overlap any active block (replaces 60m training with 75m match cleanly)
+        if (isDayEnabled) {
+          daySched.horas.forEach(h => {
+            const hStart = Number(h) * 60;
+            const hEnd = hStart + 60;
+            const overlaps = dayBlocks.some(b => {
+              const r = getBlockRange(b);
+              return hStart < r.end && hEnd > r.start;
+            });
+            if (!overlaps) {
+              dayItems.push({ type: "training", start: hStart, end: hEnd, hour: Number(h) });
+            }
+          });
+        }
+
+        dayItems.sort((a, b) => a.start - b.start);
+
+        if (!dayItems.length) {
+          slotsBox.innerHTML = `<div class="h-full min-h-[120px] flex items-center justify-center text-xs text-slate-400">${isAdmin?"Día cerrado":"Sin entrenamientos"}</div>`;
+          continue;
+        }
+
+        for (const item of dayItems) {
+          const card = document.createElement("div");
+          if (item.type === "block") {
+            const block = item.block;
+            const isReprog = Boolean(block.matchKey) || String(block.motivo || "").includes("[Reprogramado]");
+            const info = parseMatchTeamsFromMotivo(block.motivo);
+            const isFinal = Boolean(block.finalizado);
+            card.className = `rounded-xl p-3 border space-y-1.5 ${isFinal ? "bg-indigo-50/90 border-indigo-300" : isReprog ? "bg-sky-50 border-sky-300" : "bg-rose-50 border-rose-200"}`;
+            const badgeText = isFinal ? "Finalizado" : isReprog ? "Partido Reprogramado" : "Partido";
+            const badgeCls = isFinal ? "bg-indigo-600" : isReprog ? "bg-sky-700" : "bg-rose-600";
+            card.innerHTML = `
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-xs font-extrabold">${formatSlotRange(block.hora, item.isMatch)}</span>
+                <span class="text-[10px] font-bold uppercase ${badgeCls} text-white px-2 py-0.5 rounded-full">${badgeText}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-800">${escapeHTML(block.motivo)}</p>
+              ${formatSetsBadge(block)}
+              ${isAdmin ? `<div class="flex gap-1.5 pt-1">
+                <button type="button" onclick="openFinalizarPartidoModal('${dateStr}',${block.hora})" class="flex-1 text-[11px] font-bold ${isFinal ? "bg-indigo-100 text-indigo-900 border-indigo-300" : "bg-white text-slate-800 border-slate-300"} border py-1 rounded-lg">${isFinal ? "Finalizado" : "Finalizar"}</button>
+                <button type="button" onclick="openAdminSlotModal('${dateStr}',${block.hora})" class="text-[11px] font-bold text-slate-700 bg-white border border-slate-300 px-2.5 py-1 rounded-lg">Gestionar</button>
+                <button type="button" onclick="quickDeleteLeagueMatch('${dateStr}',${block.hora})" class="text-[11px] font-bold text-rose-700 bg-white border border-rose-200 px-2.5 py-1 rounded-lg">Quitar</button>
+              </div>` : ""}
+            `;
+          } else {
+            const h = item.hour;
+            const slotBookings = weekBookings.filter(b => b.fecha === dateStr && b.hora === h);
+            const max = clubConfig.plazas_por_hora, isPast = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), h) < now;
+            const email = (localStorage.getItem("frontenis_last_email")||"").trim().toLowerCase();
+            const mine = email ? slotBookings.find(b=>b.email_jugador.toLowerCase()===email) : null;
+            let btns = "";
+            if (mine && !isPast) btns = `<button type="button" onclick="cancelMyBookingFromGrid('${mine.id}')" class="w-full mt-2 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs">Anular mi plaza</button>`;
+            else if (!isPast && slotBookings.length < max) btns = `<button type="button" onclick="openBookModal('${dateStr}',${h})" class="w-full mt-2 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs">Apuntarme</button>`;
+            if (isAdmin) btns += `<button type="button" onclick="openAdminSlotModal('${dateStr}',${h})" class="w-full mt-1.5 py-1 rounded-lg bg-white text-slate-700 font-semibold text-[11px] border">Administrar hora</button>`;
+            card.className = `rounded-xl p-3 border ${isPast?"bg-slate-50 opacity-75":slotBookings.length>=max?"bg-amber-50 border-amber-300":"bg-emerald-50 border-emerald-300"}`;
+            card.innerHTML = `<div class="flex justify-between mb-2"><span class="text-xs font-extrabold">${formatSlotRange(h,false)}</span><span class="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full">${slotBookings.length}/${max}</span></div>${slotBookings.length?`<ul class="space-y-1 text-xs">${slotBookings.map(p=>`<li>• ${escapeHTML(p.nombre_jugador)}</li>`).join("")}</ul>`:`<p class="text-[11px] text-emerald-700">Pista libre</p>`}${btns}`;
+          }
+          slotsBox.appendChild(card);
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // --- REGLAS Y HORARIOS (CONFIG SEMANAL) ---
+    function toggleConfigHourPill(dow, hour) {
+      const cb = document.getElementById(`cfg-hour-cb-${dow}-${hour}`);
+      const lbl = document.getElementById(`cfg-hour-lbl-${dow}-${hour}`);
+      if (!cb || !lbl) return;
+      lbl.className = cb.checked
+        ? "cursor-pointer select-none px-2 py-1 rounded-md text-[11px] font-bold border transition bg-emerald-600 text-white border-emerald-700"
+        : "cursor-pointer select-none px-2 py-1 rounded-md text-[11px] font-semibold border transition bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200";
+    }
+    function toggleAllDayHours(dow, selectAll) {
+      AVAILABLE_DAY_HOURS.forEach(h => { const cb = document.getElementById(`cfg-hour-cb-${dow}-${h}`); if (cb) { cb.checked = selectAll; toggleConfigHourPill(dow, h); } });
+    }
+    function openConfigModal() {
+      const isoWeek = getISOWeekString(currentMonday);
+      document.getElementById("cfg-week-label").textContent = `Semana ${isoWeek}`;
+      document.getElementById("cfg-name").value = clubConfig.nombre_club;
+      document.getElementById("cfg-pass").value = clubConfig.admin_password;
+      document.getElementById("cfg-spots").value = clubConfig.plazas_por_hora;
+      document.getElementById("cfg-max-week").value = clubConfig.max_reservas_semana;
+      document.getElementById("cfg-cancel-hours").value = clubConfig.margen_anulacion_horas;
+
+      const listContainer = document.getElementById("cfg-days-schedule-list");
+      listContainer.innerHTML = "";
+      for (let offset = 0; offset < 5; offset++) {
+        const d = addDays(currentMonday, offset), dow = d.getDay(), ds = getDaySchedule(dow);
+        const activeSet = new Set(ds.activo ? ds.horas : []);
+        const gridHTML = AVAILABLE_DAY_HOURS.map(h => {
+          const checked = activeSet.has(h);
+          const cls = checked
+            ? "cursor-pointer select-none px-2 py-1 rounded-md text-[11px] font-bold border transition bg-emerald-600 text-white border-emerald-700"
+            : "cursor-pointer select-none px-2 py-1 rounded-md text-[11px] font-semibold border transition bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200";
+          return `<label id="cfg-hour-lbl-${dow}-${h}" class="${cls}"><input type="checkbox" id="cfg-hour-cb-${dow}-${h}" ${checked?"checked":""} onchange="toggleConfigHourPill(${dow},${h})" class="hidden" />${String(h).padStart(2,"0")}:00</label>`;
+        }).join("");
+        const row = document.createElement("div");
+        row.className = "bg-white p-3 rounded-xl border border-slate-200 space-y-2 text-xs";
+        row.innerHTML = `<div class="flex items-center justify-between"><span class="font-extrabold text-slate-900">${DAY_NAMES[dow]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}</span><div class="flex items-center gap-2 text-[11px]"><button type="button" onclick="toggleAllDayHours(${dow},true)" class="text-slate-600 hover:text-emerald-700 font-semibold">Todas</button><span>|</span><button type="button" onclick="toggleAllDayHours(${dow},false)" class="text-slate-500 hover:text-rose-700 font-semibold">Cerrar</button></div></div><div class="flex flex-wrap gap-1.5">${gridHTML}</div>`;
+        listContainer.appendChild(row);
+      }
+      openModal("modal-config");
+    }
+    async function saveClubConfig(e) {
+      e.preventDefault();
+      const selectedDays = [], horariosPorDia = {};
+      let minStart = 23, maxEnd = 7;
+      for (let offset = 0; offset < 5; offset++) {
+        const dow = addDays(currentMonday, offset).getDay();
+        const horasDia = AVAILABLE_DAY_HOURS.filter(h => document.getElementById(`cfg-hour-cb-${dow}-${h}`)?.checked);
+        const activo = horasDia.length > 0;
+        horariosPorDia[dow] = { activo, horas: horasDia };
+        if (activo) { selectedDays.push(dow); minStart = Math.min(minStart, ...horasDia); maxEnd = Math.max(maxEnd, Math.max(...horasDia) + 1); }
+      }
+      horariosPorDia[6] = { activo: false, horas: [] };
+      horariosPorDia[0] = { activo: false, horas: [] };
+      if (minStart >= maxEnd) { minStart = 16; maxEnd = 21; }
+
+      const isoWeek = getISOWeekString(currentMonday);
+      const updated = {
+        nombre_club: document.getElementById("cfg-name").value.trim(),
+        admin_password: document.getElementById("cfg-pass").value.trim(),
+        dias_habilitados: selectedDays, hora_inicio: minStart, hora_fin: maxEnd, horarios_por_dia: horariosPorDia,
+        plazas_por_hora: parseInt(document.getElementById("cfg-spots").value, 10),
+        max_reservas_semana: parseInt(document.getElementById("cfg-max-week").value, 10),
+        margen_anulacion_horas: parseInt(document.getElementById("cfg-cancel-hours").value, 10)
+      };
+
+      if (!isDemoMode) {
+        await supabaseClient.from("configuracion_club").update({ nombre_club: updated.nombre_club, admin_password: updated.admin_password }).eq("id", 1);
+        await supabaseClient.from("configuracion_semanas").upsert({ semana_iso: isoWeek, dias_habilitados: selectedDays, hora_inicio: minStart, hora_fin: maxEnd, horarios_por_dia: horariosPorDia, plazas_por_hora: updated.plazas_por_hora, max_reservas_semana: updated.max_reservas_semana, margen_anulacion_horas: updated.margen_anulacion_horas }, { onConflict: "semana_iso" });
+      } else {
+        globalClubConfig.nombre_club = updated.nombre_club;
+        globalClubConfig.admin_password = updated.admin_password;
+        localStorage.setItem("demo_frontenis_config", JSON.stringify(globalClubConfig));
+        const savedWeeks = JSON.parse(localStorage.getItem("demo_frontenis_week_configs") || "{}");
+        savedWeeks[isoWeek] = updated;
+        localStorage.setItem("demo_frontenis_week_configs", JSON.stringify(savedWeeks));
+      }
+      clubConfig = updated; applyConfigToUI(); closeModal("modal-config"); renderSchedule(); showToast(`✅ Horarios guardados para ${isoWeek}`);
+    }
+
+    // --- LIGA SIN SOLAPES ---
+    function hasLeagueCollision(dateStr, slotVal) {
+      const [y,m,d] = String(dateStr).split("-").map(Number);
+      const isWeekend = [6,0].includes(new Date(y,m-1,d).getDay());
+      const norm = normalizeSlotValue(slotVal, isWeekend);
+      const allBl = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]") : [...weekBlocks];
+      return allBl.some(b => b.fecha === dateStr && !b.aplazado && normalizeSlotValue(b.hora, isWeekend) === norm);
+    }
+    async function openLigaModal() { await loadWeekData(); const sat = formatDateYMD(addDays(currentMonday,5)), sun = formatDateYMD(addDays(currentMonday,6)); document.getElementById("liga-dia-select").innerHTML = `<option value="${sat}">Sábado (${sat})</option><option value="${sun}">Domingo (${sun})</option>`; updateLigaSlotsDropdown(); updateLigaTeamsDropdowns(); renderLigaList(); openModal("modal-gestion-liga"); }
+    function updateLigaSlotsDropdown() {
+      const dia = document.getElementById("liga-dia-select")?.value;
+      const allBl = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]") : [...weekBlocks];
+      const occ = new Set(allBl.filter(b=>b.fecha===dia && !b.aplazado).map(b=>normalizeSlotValue(b.hora,true)));
+      document.getElementById("liga-hora-select").innerHTML = WEEKEND_LEAGUE_SLOTS.map(s=>`<option value="${s.value}" ${occ.has(s.value)?"disabled":""}>${s.label} (1h 15m)${occ.has(s.value)?" — OCUPADA":""}</option>`).join("");
+    }
+    function updateLigaTeamsDropdowns() { const div = document.getElementById("liga-division").value, eqs = getStoredEquipos().filter(e=>e.division===div); const opts = eqs.length ? `<option value="">Selecciona equipo</option>` + eqs.map(e=>`<option value="${escapeHTML(e.nombre)}">${escapeHTML(e.nombre)} (${e.tipo})</option>`).join("") : `<option value="">Registra equipos en "Equipos y Comodines"</option>`; document.getElementById("liga-equipo-local").innerHTML = opts; document.getElementById("liga-equipo-visitante").innerHTML = opts; }
+    async function submitLigaMatchAdmin(e) {
+      e.preventDefault();
+      const div = document.getElementById("liga-division").value, d = document.getElementById("liga-dia-select").value, h = parseInt(document.getElementById("liga-hora-select").value,10), l = document.getElementById("liga-equipo-local").value, v = document.getElementById("liga-equipo-visitante").value;
+      if (isNaN(h)||!l||!v||l===v) { showToast("⚠️ Revisa división, franja y equipos."); return; }
+      if (hasLeagueCollision(d, h)) { updateLigaSlotsDropdown(); showToast("⚠️ Ya hay un partido en esa fecha y hora."); return; }
+      const motivo = `[${div}] ${l} vs ${v}`;
+      if (!isDemoMode) { const { error } = await supabaseClient.from("horarios_bloqueados").insert([{ fecha:d, hora:h, motivo, aplazado:false }]); if (error) { showToast("❌ Error al guardar."); return; } }
+      else { const all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]"); all.push({ fecha:d, hora:h, motivo, aplazado:false, matchKey:`${d}_${h}_${Date.now()}` }); localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all)); }
+      await loadWeekData(); updateLigaSlotsDropdown(); renderLigaList(); showToast("🏆 Partido añadido.");
+    }
+    function renderLigaList() {
+      const sat = formatDateYMD(addDays(currentMonday,5)), sun = formatDateYMD(addDays(currentMonday,6));
+      const list = weekBlocks.filter(b=>b.fecha===sat||b.fecha===sun);
+      document.getElementById("liga-matches-grouped-list").innerHTML = list.length ? list.map(b=>`<div class="p-3 rounded-xl border bg-slate-50 flex justify-between items-center text-xs"><div><strong>${b.fecha} · ${formatSlotRange(b.hora,true)}</strong><p>${escapeHTML(b.motivo)}</p></div><button type="button" onclick="quickDeleteLeagueMatch('${b.fecha}',${b.hora})" class="text-rose-700 font-bold bg-white border border-rose-200 px-2.5 py-1 rounded-lg">Quitar</button></div>`).join("") : `<p class="text-xs text-slate-400 italic">Sin partidos esta semana.</p>`;
+    }
+    function refundComodinFromBlock(block) {
+      if (!block || !block.aplazado || block.finalizado) return;
+      if (!block.solicitante || block.solicitante === "Condiciones externas" || !block.tipo_comodin) return;
+      const eqs = getStoredEquipos();
+      const ei = eqs.findIndex(e => e.nombre.toLowerCase() === String(block.solicitante).toLowerCase());
+      if (ei === -1) return;
+      const eq = eqs[ei];
+      const maxNormal = eq.tipo === "Dúo" ? 2 : 0;
+      if (block.tipo_comodin === "normal" && maxNormal > 0) {
+        eq.comodinesRestantes = Math.min(maxNormal, (eq.comodinesRestantes ?? 0) + 1);
+      } else if (block.tipo_comodin === "lesion") {
+        eq.comodinLesionUsado = false;
+      }
+      localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
+    }
+
+    async function quickDeleteLeagueMatch(d, h) {
+      if (!confirm("¿Quitar este partido?")) return;
+      const normH = normalizeSlotValue(h,true);
+      let removedBlocks = [];
+
+      if (!isDemoMode) {
+        const matches = weekBlocks.filter(x=>x.fecha===d && (Number(x.hora)===Number(h) || normalizeSlotValue(x.hora,true)===normH));
+        removedBlocks = matches;
+        await supabaseClient.from("horarios_bloqueados").delete().eq("fecha",d).eq("hora",h);
+      } else {
+        let all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]");
+        const targets = all.filter(x=>x.fecha===d && (Number(x.hora)===Number(h) || normalizeSlotValue(x.hora,true)===normH));
+        const keys = new Set(targets.map(t => t.matchKey).filter(Boolean));
+        removedBlocks = all.filter(x => targets.includes(x) || (keys.size && x.matchKey && keys.has(x.matchKey)));
+        all = all.filter(x => !removedBlocks.includes(x));
+        localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all));
+      }
+
+      removedBlocks.forEach(rb => refundComodinFromBlock(rb));
+
+      await loadWeekData();
+      if (document.getElementById("modal-gestion-liga")?.classList.contains("flex")) { updateLigaSlotsDropdown(); renderLigaList(); }
+      if (document.getElementById("modal-listado-aplazados")?.classList.contains("flex")) { renderAplazadosListContent(); }
+      if (document.getElementById("modal-gestion-equipos")?.classList.contains("flex")) { renderEquiposList(); renderComodinesResumenUI(); }
+      showToast("🗑️ Partido eliminado.");
+    }
+
+    // --- APLAZADOS, COMODINES Y REPROGRAMACIÓN ---
+    function openAplazarModal(dateStr, hour, motivo) {
+      document.getElementById("aplaz-date").value = dateStr; document.getElementById("aplaz-hour").value = hour;
+      document.getElementById("aplaz-match-title").textContent = `Partido: ${motivo}`;
+      const info = parseMatchTeamsFromMotivo(motivo);
+      const eqs = getStoredEquipos();
+      let html = `<option value="${escapeHTML(info.local)}">Local: ${escapeHTML(info.local)}</option><option value="${escapeHTML(info.visitante)}">Visitante: ${escapeHTML(info.visitante)}</option>`;
+      if (eqs.length) html += `<optgroup label="Lista general:">` + eqs.map(e=>`<option value="${escapeHTML(e.nombre)}">${escapeHTML(e.nombre)} (${e.tipo})</option>`).join("") + `</optgroup>`;
+      document.getElementById("aplaz-equipo-solicitante").innerHTML = html;
+      document.getElementById("aplaz-tipo-comodin").value = "normal";
+      toggleEquipoSolicitante(); openModal("modal-aplazar-partido");
+    }
+    function toggleEquipoSolicitante() { document.getElementById("aplaz-equipo-container").classList.toggle("hidden", document.getElementById("aplaz-tipo-comodin").value === "externo"); }
+    async function submitAplazarPartido(e) {
+      e.preventDefault();
+      const d = document.getElementById("aplaz-date").value, h = parseInt(document.getElementById("aplaz-hour").value,10), tipo = document.getElementById("aplaz-tipo-comodin").value, eqSel = document.getElementById("aplaz-equipo-solicitante").value;
+      const eqs = getStoredEquipos();
+      if (tipo !== "externo") {
+        const idx = eqs.findIndex(x=>x.nombre.toLowerCase()===eqSel.toLowerCase());
+        if (idx === -1) { showToast(`❌ El equipo "${eqSel}" no está registrado.`); return; }
+        const eq = eqs[idx];
+        if (tipo === "normal") {
+          if (eq.tipo === "Trío") { showToast("❌ Los equipos Trío no tienen comodines normales."); return; }
+          if (eq.comodinesRestantes <= 0) { showToast("❌ Sin comodines normales disponibles."); return; }
+          eq.comodinesRestantes--;
+        } else if (tipo === "lesion") {
+          if (eq.comodinLesionUsado) { showToast("❌ Comodín de lesión ya utilizado."); return; }
+          eq.comodinLesionUsado = true;
+        }
+        localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
+      }
+      const dias = tipo==="lesion"?21:tipo==="externo"?30:14, limite = formatDateYMD(addDays(new Date(d),dias));
+      const normH = normalizeSlotValue(h,true);
+      if (!isDemoMode) {
+        const b = weekBlocks.find(x=>x.fecha===d && normalizeSlotValue(x.hora,true)===normH);
+        if (b) await supabaseClient.from("horarios_bloqueados").update({ aplazado:true, solicitante:tipo==="externo"?"Condiciones externas":eqSel, tipo_comodin:tipo, fecha_limite:limite }).eq("id",b.id);
+      } else {
+        const all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]"), idx = all.findIndex(b=>b.fecha===d && normalizeSlotValue(b.hora,true)===normH);
+        if (idx!==-1) { all[idx].aplazado=true; all[idx].solicitante=tipo==="externo"?"Condiciones externas":eqSel; all[idx].tipo_comodin=tipo; all[idx].fecha_limite=limite; localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all)); }
+      }
+      closeModal("modal-aplazar-partido"); await loadWeekData(); showToast(`✅ Partido aplazado (límite ${limite}).`);
+    }
+    async function restaurarPartidoAplazado(fechaOrig, horaOrig) {
+      if (!confirm("¿Deshacer el aplazamiento y devolver el comodín si aplica?")) return;
+      const normH = normalizeSlotValue(horaOrig,true);
+      let all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]");
+      const idx = all.findIndex(b=>b.fecha===fechaOrig && normalizeSlotValue(b.hora,true)===normH);
+      if (idx !== -1) {
+        const p = all[idx];
+        if (p.solicitante && p.solicitante !== "Condiciones externas" && p.tipo_comodin) {
+          const eqs = getStoredEquipos(), ei = eqs.findIndex(e=>e.nombre.toLowerCase()===p.solicitante.toLowerCase());
+          if (ei !== -1) {
+            if (p.tipo_comodin === "normal") eqs[ei].comodinesRestantes++;
+            if (p.tipo_comodin === "lesion") eqs[ei].comodinLesionUsado = false;
+            localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
+          }
+        }
+        if (p.reprogramado_fecha && p.reprogramado_hora !== undefined) {
+          all = all.filter(b=>!(b.fecha===p.reprogramado_fecha && normalizeSlotValue(b.hora,b.reprogramado_hora>=60)===normalizeSlotValue(p.reprogramado_hora,p.reprogramado_hora>=60)));
+        }
+        const cIdx = all.findIndex(b=>b.fecha===fechaOrig && normalizeSlotValue(b.hora,true)===normH);
+        if (cIdx !== -1) { all[cIdx].aplazado=false; all[cIdx].finalizado=false; delete all[cIdx].resultado; delete all[cIdx].solicitante; delete all[cIdx].tipo_comodin; delete all[cIdx].fecha_limite; delete all[cIdx].reprogramado_fecha; delete all[cIdx].reprogramado_hora; }
+        localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all));
+      }
+      await loadWeekData(); renderAplazadosListContent(); showToast("🔄 Aplazamiento deshecho.");
+    }
+    function openAplazadosModal() { renderAplazadosListContent(); openModal("modal-listado-aplazados"); }
+    function renderAplazadosListContent() {
+      const filtro = document.getElementById("filtro-division-aplazados")?.value || "TODAS";
+      const all = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]") : [...weekBlocks];
+      const list = all.filter(b=>b.aplazado && (filtro==="TODAS"||b.motivo.includes(`[${filtro}]`)));
+      const box = document.getElementById("aplazados-container");
+      if (!list.length) { box.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 p-4 rounded-xl text-center italic">No hay partidos aplazados.</p>`; return; }
+      const hoy = new Date();
+      box.innerHTML = list.map((b,i)=>{
+        const orig = new Date(b.fecha), trans = Math.floor((hoy-orig)/86400000);
+        const lim = b.fecha_limite ? new Date(b.fecha_limite) : addDays(orig,14), rest = Math.ceil((lim-hoy)/86400000);
+        const plazoBadge = rest < 0 ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-bold">⚠️ CADUCADO (${Math.abs(rest)}d)</span>` : `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">Quedan ${rest}d (Límite: ${formatDateYMD(lim)})</span>`;
+        return `<div class="p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 space-y-2 text-xs"><div class="flex justify-between gap-2"><strong>${escapeHTML(b.motivo)}</strong><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-700 text-white">${escapeHTML(b.tipo_comodin||"normal")}</span></div><p class="text-slate-700">Solicitante: ${escapeHTML(b.solicitante||"Externo")} · Original: ${b.fecha} (${trans}d)</p><div>${plazoBadge}</div>${b.reprogramado_fecha?`<p class="text-sky-800 font-bold">🗓️ Reprogramado: ${b.reprogramado_fecha} · ${formatSlotRange(b.reprogramado_hora,b.reprogramado_hora>=60)}</p>`:""}<div class="flex flex-wrap gap-2 items-center pt-1"><input type="date" id="reprog-fecha-${i}" value="${b.reprogramado_fecha||formatDateYMD(new Date())}" class="px-2.5 py-1.5 rounded-lg border bg-white" /><select id="reprog-hora-${i}" class="px-2.5 py-1.5 rounded-lg border bg-white">${WEEKEND_LEAGUE_SLOTS.map(s=>`<option value="${s.value}" ${b.reprogramado_hora===s.value?"selected":""}>${s.label}</option>`).join("")}</select><button type="button" onclick="reprogramarPartidoAplazado('${b.fecha}',${b.hora},${i})" class="bg-sky-700 text-white font-bold px-3 py-1.5 rounded-lg">Asignar Fecha</button><button type="button" onclick="restaurarPartidoAplazado('${b.fecha}',${b.hora})" class="bg-white text-rose-700 border border-rose-300 font-bold px-3 py-1.5 rounded-lg">Deshacer</button></div></div>`;
+      }).join("");
+    }
+    async function reprogramarPartidoAplazado(origD, origH, i) {
+      const nd = document.getElementById(`reprog-fecha-${i}`).value, nh = parseInt(document.getElementById(`reprog-hora-${i}`).value,10);
+      if (!nd || isNaN(nh)) return;
+      if (hasLeagueCollision(nd, nh)) { showToast("⚠️ Esa fecha y hora ya están ocupadas."); return; }
+      if (isDemoMode) {
+        let all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]"), idx = all.findIndex(b=>b.fecha===origD && normalizeSlotValue(b.hora,true)===normalizeSlotValue(origH,true));
+        if (idx!==-1) {
+          if (all[idx].reprogramado_fecha && all[idx].reprogramado_hora !== undefined) all = all.filter(b=>!(b.fecha===all[idx].reprogramado_fecha && normalizeSlotValue(b.hora,all[idx].reprogramado_hora>=60)===normalizeSlotValue(all[idx].reprogramado_hora,all[idx].reprogramado_hora>=60)));
+          const key = all[idx].matchKey||`${origD}_${origH}_${all[idx].motivo}`;
+          all[idx].matchKey=key; all[idx].reprogramado_fecha=nd; all[idx].reprogramado_hora=nh;
+          all.push({ fecha:nd, hora:nh, motivo:`[Reprogramado] ${all[idx].motivo}`, aplazado:false, matchKey:key });
+          localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all));
+        }
+      }
+      closeModal("modal-listado-aplazados"); await loadWeekData(); showToast(`✅ Reprogramado al ${nd}.`);
+    }
+
+    // --- EQUIPOS PÚBLICOS (SIN EDADES) ---
+    function openPublicEquiposModal() { const sel = document.getElementById("public-equipos-division"); if (sel) sel.value = "TODAS"; renderPublicEquiposUI(); openModal("modal-equipos-publico"); }
+    function renderPublicEquiposUI() {
+      const container = document.getElementById("public-equipos-container");
+      const divFilter = document.getElementById("public-equipos-division")?.value || "TODAS";
+      const list = divFilter === "TODAS" ? getStoredEquipos() : getStoredEquipos().filter(e=>e.division===divFilter);
+      if (!list.length) { container.innerHTML = `<p class="col-span-full text-xs text-slate-400 bg-slate-50 p-6 rounded-xl text-center italic">No hay equipos registrados en este apartado.</p>`; return; }
+      container.innerHTML = list.map(eq=>{
+        const st = getDivisionBadgeStyle(eq.division||"");
+        const names = Array.isArray(eq.jugadores) ? eq.jugadores.map(j=>escapeHTML(j.nombre)).filter(Boolean) : [];
+        return `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2"><div class="flex justify-between gap-2 flex-wrap"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${st.bg} ${st.text} uppercase">${escapeHTML(eq.division||"Liga")}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">${escapeHTML(eq.tipo||"")}</span></div><h4 class="text-sm font-extrabold text-slate-900">${escapeHTML(eq.nombre)}</h4>${names.length?`<ul class="space-y-1 text-xs text-slate-700">${names.map(n=>`<li>• ${n}</li>`).join("")}</ul>`:`<p class="text-[11px] text-slate-400 italic">Participantes sin publicar</p>`}</div>`;
+      }).join("");
+    }
+
+    // --- EQUIPOS, PARTICIPANTES Y EDADES ---
+    function getStoredEquipos() { return JSON.parse(localStorage.getItem("frontenis_club_equipos")||"[]"); }
+    const DEFAULT_DIVISIONS = [
+      "Primera División",
+      "Segunda División",
+      "Tercera División - Grupo 1",
+      "Tercera División - Grupo 2"
+    ];
+    const DIVISIONS_STORAGE_KEY = "frontenis_club_divisions";
+
+    function getStoredDivisions() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DIVISIONS_STORAGE_KEY) || "null");
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+      } catch (e) {}
+      return [...DEFAULT_DIVISIONS];
+    }
+
+    function saveStoredDivisions(divs) {
+      const cleaned = Array.from(new Set((divs || []).map(d => String(d || "").trim()).filter(Boolean)));
+      localStorage.setItem(DIVISIONS_STORAGE_KEY, JSON.stringify(cleaned.length ? cleaned : [...DEFAULT_DIVISIONS]));
+    }
+
+    function syncAllDivisionSelects() {
+      const divs = getStoredDivisions();
+      const idsWithAll = ["public-equipos-division", "filtro-division-aplazados", "cal-division-filter"];
+      const idsWithoutAll = ["eq-division", "liga-division", "clasificacion-division-select", "rename-division-select"];
+
+      idsWithAll.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = `<option value="TODAS">Todas las divisiones</option>` + divs.map(d => `<option value="${escapeHTML(d)}">${escapeHTML(d)}</option>`).join("");
+        if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+      });
+
+      idsWithoutAll.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = divs.map(d => `<option value="${escapeHTML(d)}">${escapeHTML(d)}</option>`).join("");
+        if (prev && divs.includes(prev)) sel.value = prev;
+      });
+    }
+
+    function addDivisionAdmin() {
+      const input = document.getElementById("new-division-name");
+      const name = (input?.value || "").trim();
+      if (!name) { showToast("⚠️ Escribe el nombre de la nueva división."); return; }
+      const divs = getStoredDivisions();
+      if (divs.some(d => d.toLowerCase() === name.toLowerCase())) {
+        showToast("⚠️ Esa división ya existe.");
+        return;
+      }
+      divs.push(name);
+      saveStoredDivisions(divs);
+      if (input) input.value = "";
+      syncAllDivisionSelects();
+      const eqDiv = document.getElementById("eq-division");
+      if (eqDiv) eqDiv.value = name;
+      showToast(`✅ División "${name}" añadida.`);
+    }
+
+    function renameDivisionAdmin() {
+      const sel = document.getElementById("rename-division-select");
+      const input = document.getElementById("rename-division-input");
+      const oldName = sel?.value || "";
+      const newName = (input?.value || "").trim();
+      if (!oldName) return;
+      if (!newName) { showToast("⚠️ Escribe el nuevo nombre de la división."); return; }
+
+      const divs = getStoredDivisions();
+      if (oldName.toLowerCase() !== newName.toLowerCase() && divs.some(d => d.toLowerCase() === newName.toLowerCase())) {
+        showToast("⚠️ Ya existe una división con ese nombre.");
+        return;
+      }
+
+      const updatedDivs = divs.map(d => d === oldName ? newName : d);
+      saveStoredDivisions(updatedDivs);
+
+      // Actualizar equipos guardados
+      const eqs = getStoredEquipos().map(eq => eq.division === oldName ? { ...eq, division: newName } : eq);
+      localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
+
+      // Actualizar motivos de partidos guardados en modo local
+      if (isDemoMode) {
+        const blocks = JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]").map(b => {
+          const m = String(b.motivo || "");
+          return m.startsWith(`[${oldName}]`) ? { ...b, motivo: `[${newName}]` + m.slice(oldName.length + 2) } : b;
+        });
+        localStorage.setItem("demo_frontenis_blocks", JSON.stringify(blocks));
+      }
+
+      if (input) input.value = "";
+      syncAllDivisionSelects();
+      renderEquiposList();
+      if (equiposActiveTab === "comodines") renderComodinesResumenUI();
+      showToast(`✏️ División renombrada a "${newName}".`);
+    }
+
+    let equiposActiveTab = "gestion";
+    function switchEquiposTab(tab) {
+      equiposActiveTab = tab;
+      const isGestion = tab === "gestion";
+      document.getElementById("eq-panel-gestion")?.classList.toggle("hidden", !isGestion);
+      document.getElementById("eq-panel-comodines")?.classList.toggle("hidden", isGestion);
+      const pdfBtn = document.getElementById("btn-download-comodines-pdf");
+      if (pdfBtn) { pdfBtn.classList.toggle("hidden", isGestion); pdfBtn.classList.toggle("inline-flex", !isGestion); }
+      const tG = document.getElementById("tab-eq-gestion"), tC = document.getElementById("tab-eq-comodines");
+      const activeCls = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition";
+      const idleCls = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+      if (tG) tG.className = isGestion ? activeCls : idleCls;
+      if (tC) tC.className = !isGestion ? activeCls : idleCls;
+      if (!isGestion) renderComodinesResumenUI();
+      if (window.lucide) lucide.createIcons();
+    }
+    function renderComodinesResumenUI() {
+      const box = document.getElementById("comodines-resumen-container");
+      if (!box) return;
+      const eqs = getStoredEquipos();
+      if (!eqs.length) {
+        box.innerHTML = `<p class="col-span-full text-xs text-slate-400 bg-slate-50 p-6 rounded-xl text-center italic">No hay equipos registrados todavía.</p>`;
+        return;
+      }
+      box.innerHTML = eqs.map(eq => {
+        const st = getDivisionBadgeStyle(eq.division || "");
+        const maxNormal = eq.tipo === "Dúo" ? 2 : 0;
+        const restNormal = maxNormal > 0 ? Math.max(0, Math.min(maxNormal, eq.comodinesRestantes ?? maxNormal)) : 0;
+        const lesionDisp = !eq.comodinLesionUsado;
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st.bg} ${st.text} uppercase">${escapeHTML(eq.division || "Liga")}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHTML(eq.tipo || "")}</span>
+            </div>
+            <p class="text-sm font-extrabold text-slate-900">${escapeHTML(eq.nombre)}</p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <span class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] ${maxNormal === 0 ? "bg-slate-100 text-slate-500" : restNormal > 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
+                Comodines: ${restNormal} / ${maxNormal}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg font-bold text-[11px] ${lesionDisp ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}">
+                Lesión: ${lesionDisp ? "Disponible" : "Usado"}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+    function downloadComodinesPDF() {
+      const eqs = getStoredEquipos();
+      if (!eqs.length) { showToast("ℹ️ No hay equipos para exportar."); return; }
+      if (!window.jspdf?.jsPDF) { showToast("❌ No se pudo cargar el generador PDF."); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 22, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${clubConfig.nombre_club.toUpperCase()} · RESUMEN DE COMODINES`, 14, 13.5);
+
+      const rows = [...eqs]
+        .sort((a, b) => String(a.division || "").localeCompare(String(b.division || ""), "es") || String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"))
+        .map(eq => {
+          const maxN = eq.tipo === "Dúo" ? 2 : 0;
+          const restN = maxN > 0 ? Math.max(0, Math.min(maxN, eq.comodinesRestantes ?? maxN)) : 0;
+          const les = eq.comodinLesionUsado ? "Usado" : "Disponible";
+          return [eq.division || "Liga", eq.nombre || "", eq.tipo || "", `${restN} / ${maxN}`, les];
+        });
+
+      doc.autoTable({
+        startY: 28,
+        head: [["División", "Equipo", "Modalidad", "Comodines", "Lesión"]],
+        body: rows,
+        theme: "grid",
+        headStyles: { fillColor: [120, 34, 65], textColor: 255, fontStyle: "bold" },
+        styles: { fontSize: 9, cellPadding: 2.5 }
+      });
+
+      doc.save(`Resumen_Comodines_${clubConfig.nombre_club.replace(/\s+/g, "_")}.pdf`);
+      showToast("📄 PDF de comodines descargado.");
+    }
+    function openEquiposModal() { syncAllDivisionSelects(); toggleEqPlayer3Field(); updateEqAgePreview(); renderEquiposList(); switchEquiposTab("gestion"); openModal("modal-gestion-equipos"); }
+    function toggleEqPlayer3Field() { const isTrio = document.getElementById("eq-tipo")?.value === "Trío"; const row = document.getElementById("eq-p3-row"); row.classList.toggle("hidden", !isTrio); row.classList.toggle("grid", isTrio); updateEqAgePreview(); }
+    function updateEqAgePreview() {
+      const isTrio = document.getElementById("eq-tipo")?.value === "Trío";
+      const ages = [parseFloat(document.getElementById("eq-p1-edad")?.value), parseFloat(document.getElementById("eq-p2-edad")?.value)];
+      if (isTrio) ages.push(parseFloat(document.getElementById("eq-p3-edad")?.value));
+      const valid = ages.filter(n => !isNaN(n) && n > 0);
+      document.getElementById("eq-edad-media-preview").textContent = valid.length ? `Media: ${(valid.reduce((a,b)=>a+b,0)/valid.length).toFixed(1)} años` : "Media: —";
+    }
+    function submitEquipoAdmin(e) {
+      e.preventDefault();
+      const div = document.getElementById("eq-division").value, nombre = document.getElementById("eq-nombre").value.trim(), tipo = document.getElementById("eq-tipo").value;
+      const jugadores = [
+        { nombre: document.getElementById("eq-p1-nombre").value.trim(), edad: parseInt(document.getElementById("eq-p1-edad").value,10) },
+        { nombre: document.getElementById("eq-p2-nombre").value.trim(), edad: parseInt(document.getElementById("eq-p2-edad").value,10) }
+      ];
+      if (tipo === "Trío") { const n3 = document.getElementById("eq-p3-nombre").value.trim(), e3 = parseInt(document.getElementById("eq-p3-edad").value,10); if (n3 && !isNaN(e3)) jugadores.push({ nombre:n3, edad:e3 }); }
+      const ages = jugadores.map(j=>j.edad).filter(n=>!isNaN(n)&&n>0);
+      const edadMedia = ages.length ? Number((ages.reduce((a,b)=>a+b,0)/ages.length).toFixed(1)) : null;
+      const eqs = getStoredEquipos();
+      eqs.push({ id: String(Date.now()), division:div, nombre, tipo, jugadores, edadMedia, comodinesRestantes: tipo==="Dúo"?2:0, comodinLesionUsado:false });
+      localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
+      ["eq-nombre","eq-p1-nombre","eq-p1-edad","eq-p2-nombre","eq-p2-edad","eq-p3-nombre","eq-p3-edad"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+      updateEqAgePreview(); renderEquiposList(); showToast("🛡️ Equipo guardado.");
+    }
+    function deleteEquipo(id) { localStorage.setItem("frontenis_club_equipos", JSON.stringify(getStoredEquipos().filter(e=>e.id!==id))); renderEquiposList(); }
+    function renderEquiposList() {
+      const eqs = getStoredEquipos();
+      document.getElementById("equipos-list-container").innerHTML = eqs.length ? eqs.map(eq=>{const st=getDivisionBadgeStyle(eq.division);return `<div class="p-3.5 rounded-xl border bg-slate-50 flex justify-between items-center gap-2 text-xs"><div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${st.bg} ${st.text}">${escapeHTML(eq.division)}</span> <span class="text-[10px] font-bold bg-slate-200 px-2 py-0.5 rounded-full">${escapeHTML(eq.tipo)}</span>${eq.edadMedia?` <span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">Media: ${eq.edadMedia}a</span>`:""}<strong class="block text-sm mt-1">${escapeHTML(eq.nombre)}</strong><p class="text-[11px] text-slate-600">${(eq.jugadores||[]).map(j=>`${escapeHTML(j.nombre)} (${j.edad}a)`).join(" · ")}</p><p class="text-[11px] text-slate-500">Comodines: <strong>${eq.comodinesRestantes}</strong> / ${eq.tipo==="Dúo"?"2":"0"} · Lesión: <strong>${eq.comodinLesionUsado?"Usado":"Disponible"}</strong></p></div><button type="button" onclick="deleteEquipo('${eq.id}')" class="text-rose-600 font-bold bg-white border border-rose-200 px-3 py-1.5 rounded-lg">Borrar</button></div>`;}).join("") : `<p class="text-xs text-slate-400 italic text-center py-3">Sin equipos registrados.</p>`;
+    }
+
+    // --- CLASIFICACIÓN Y DESEMPATES ---
+    function parseMatchTeamsFromMotivo(motivo) {
+      let div = "Liga General", rest = String(motivo||"");
+      if (rest.startsWith("[")) { const i = rest.indexOf("]"); if (i!==-1) { div = rest.slice(1,i).trim(); rest = rest.slice(i+1).trim(); } }
+      const p = rest.split(" vs ");
+      return { division:div, local:(p[0]||"").replace(/^\[Reprogramado\]\s*/i,"").trim(), visitante:(p[1]||"").trim() };
+    }
+    function parseSetScore(s) { const m = String(s||"").trim().match(/(\d+)\s*[-:]\s*(\d+)/); return m ? { l:parseInt(m[1],10), v:parseInt(m[2],10) } : null; }
+    function getAllLeagueMatchesForCalc() {
+      const raw = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]") : [...weekBlocks];
+      const seen = new Set();
+      return raw.filter(b => { const info = parseMatchTeamsFromMotivo(b.motivo); if (!info.local||!info.visitante) return false; const k = b.matchKey||`${info.division}|${info.local}|${info.visitante}`; if (b.reprogramado_fecha && !b.finalizado && !b.no_presentado) return false; if (seen.has(k)) return false; seen.add(k); return true; });
+    }
+    function computeStandingsForDivision(divName) {
+      const eqs = getStoredEquipos().filter(e=>e.division===divName), matches = getAllLeagueMatchesForCalc().filter(b=>parseMatchTeamsFromMotivo(b.motivo).division===divName);
+      const table = new Map();
+      const ensure = (name) => { const k = name.toLowerCase(); if (!table.has(k)) { const f = eqs.find(e=>e.nombre.toLowerCase()===k); table.set(k,{ name, pts:0, pj:0, pg:0, pp:0, np:0, sg:0, sp:0, tg:0, tp:0, edadMedia:f?.edadMedia??null }); } return table.get(k); };
+      eqs.forEach(e=>ensure(e.nombre));
+      const proc = [];
+      matches.forEach(m => {
+        if (!m.finalizado && !m.no_presentado) return;
+        const info = parseMatchTeamsFromMotivo(m.motivo), tL = ensure(info.local), tV = ensure(info.visitante);
+        let pL=0,pV=0,sL=0,sV=0,tgL=0,tgV=0;
+        if (m.no_presentado==="local") { tL.np++; tL.pj++; pL=0; tV.pg++; tV.pj++; pV=2; }
+        else if (m.no_presentado==="visitante") { tV.np++; tV.pj++; pV=0; tL.pg++; tL.pj++; pL=2; }
+        else {
+          [m.resultado?.set1,m.resultado?.set2,m.resultado?.set3].map(parseSetScore).filter(Boolean).forEach(s=>{tgL+=s.l;tgV+=s.v;if(s.l>s.v)sL++;else if(s.v>s.l)sV++;});
+          tL.sg+=sL; tL.sp+=sV; tL.tg+=tgL; tL.tp+=tgV; tV.sg+=sV; tV.sp+=sL; tV.tg+=tgV; tV.tp+=tgL; tL.pj++; tV.pj++;
+          if (sL>sV) { tL.pg++; tV.pp++; pL=2; pV=1; } else { tV.pg++; tL.pp++; pV=2; pL=1; }
+        }
+        tL.pts+=pL; tV.pts+=pV;
+        proc.push({ kL:info.local.toLowerCase(), kV:info.visitante.toLowerCase(), pL, pV, sL, sV, tgL, tgV });
+      });
+      const byPts = new Map();
+      Array.from(table.values()).forEach(t=>{if(!byPts.has(t.pts))byPts.set(t.pts,[]);byPts.get(t.pts).push(t);});
+      const ranking = [];
+      Array.from(byPts.keys()).sort((a,b)=>b-a).forEach(ptsVal=>{
+        const grp = byPts.get(ptsVal), keys = new Set(grp.map(g=>g.name.toLowerCase())), mini = {};
+        grp.forEach(g=>mini[g.name.toLowerCase()]={pts:0,ds:0,dt:0});
+        proc.forEach(pm=>{if(!keys.has(pm.kL)||!keys.has(pm.kV))return;mini[pm.kL].pts+=pm.pL;mini[pm.kV].pts+=pm.pV;mini[pm.kL].ds+=(pm.sL-pm.sV);mini[pm.kV].ds+=(pm.sV-pm.sL);mini[pm.kL].dt+=(pm.tgL-pm.tgV);mini[pm.kV].dt+=(pm.tgV-pm.tgL);});
+        grp.sort((a,b)=>{const kA=a.name.toLowerCase(),kB=b.name.toLowerCase();if(mini[kB].pts!==mini[kA].pts)return mini[kB].pts-mini[kA].pts;if(mini[kB].ds!==mini[kA].ds)return mini[kB].ds-mini[kA].ds;if(mini[kB].dt!==mini[kA].dt)return mini[kB].dt-mini[kA].dt;if(a.edadMedia!==null&&b.edadMedia!==null&&a.edadMedia!==b.edadMedia)return a.edadMedia-b.edadMedia;return a.name.localeCompare(b.name,"es");});
+        ranking.push(...grp);
+      });
+      return { ranking, matches };
+    }
+    async function openClasificacionModal(asAdmin=false) { await loadWeekData(); clasificacionAdminMode = Boolean(asAdmin&&isAdmin); document.getElementById("clasificacion-admin-panel").classList.toggle("hidden",!clasificacionAdminMode); renderClasificacionUI(); openModal("modal-clasificacion"); }
+    function renderClasificacionUI() {
+      const div = document.getElementById("clasificacion-division-select").value, { ranking, matches } = computeStandingsForDivision(div);
+      document.getElementById("clasificacion-table-container").innerHTML = ranking.length ? `<table class="w-full text-left text-xs bg-white"><thead class="bg-slate-900 text-white uppercase text-[10px]"><tr><th class="px-3 py-2.5">#</th><th class="px-3 py-2.5">Equipo</th><th class="px-2 py-2.5 text-center">PJ</th><th class="px-2 py-2.5 text-center">PG</th><th class="px-2 py-2.5 text-center">PP</th><th class="px-2 py-2.5 text-center">NP</th><th class="px-2 py-2.5 text-center">Sets</th><th class="px-2 py-2.5 text-center">Tantos</th><th class="px-3 py-2.5 text-center">Pts</th></tr></thead><tbody class="divide-y">${ranking.map((t,i)=>`<tr class="${i===0?"bg-amber-50/70":""}"><td class="px-3 py-2.5 font-extrabold">${i+1}</td><td class="px-3 py-2.5 font-extrabold">${escapeHTML(t.name)}${t.edadMedia?` <span class="text-[10px] text-slate-400">(${t.edadMedia}a)</span>`:""}</td><td class="px-2 py-2.5 text-center">${t.pj}</td><td class="px-2 py-2.5 text-center text-emerald-700 font-bold">${t.pg}</td><td class="px-2 py-2.5 text-center">${t.pp}</td><td class="px-2 py-2.5 text-center text-rose-700 font-bold">${t.np}</td><td class="px-2 py-2.5 text-center">${t.sg}-${t.sp}</td><td class="px-2 py-2.5 text-center">${t.tg}-${t.tp}</td><td class="px-3 py-2.5 text-center font-extrabold text-rose-900 text-sm">${t.pts}</td></tr>`).join("")}</tbody></table>` : `<p class="text-xs text-slate-400 p-6 text-center italic">Sin equipos en ${escapeHTML(div)}.</p>`;
+      if (clasificacionAdminMode) {
+        document.getElementById("clasificacion-matches-admin").innerHTML = matches.length ? matches.map(m=>{const info=parseMatchTeamsFromMotivo(m.motivo);return `<div class="p-2.5 rounded-xl border bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs"><span class="font-bold">${escapeHTML(info.local)} vs ${escapeHTML(info.visitante)} (${m.fecha})</span><div class="flex gap-1.5"><button type="button" onclick="setNoPresentado('${m.fecha}',${m.hora},'local')" class="px-2 py-1 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">NP Local</button><button type="button" onclick="setNoPresentado('${m.fecha}',${m.hora},'visitante')" class="px-2 py-1 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">NP Visitante</button><button type="button" onclick="openFinalizarPartidoModal('${m.fecha}',${m.hora})" class="px-2 py-1 rounded bg-indigo-700 text-white font-bold text-[11px]">Sets</button></div></div>`;}).join("") : `<p class="text-xs text-slate-400 italic">Sin partidos.</p>`;
+      }
+    }
+    async function setNoPresentado(d,h,side) { if (!confirm(`¿Marcar no presentación (${side})?`)) return; if (isDemoMode) { const all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]"); const b = all.find(x=>x.fecha===d && Number(x.hora)===Number(h)); if (b) { b.no_presentado=side; b.finalizado=true; localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all)); } } await loadWeekData(); renderClasificacionUI(); showToast("⚠️ No presentación registrada."); }
+
+    // --- DOCUMENTACIÓN ---
+    const DOCS_DB="frontenis_docs_db", DOCS_STORE="documentos"; let docsAdminMode=false, currentDocUrl=null;
+    function openDocsDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DOCS_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DOCS_STORE))r.result.createObjectStore(DOCS_STORE,{keyPath:"id"});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+    async function listDocs(){const db=await openDocsDB();return new Promise((res,rej)=>{const r=db.transaction(DOCS_STORE,"readonly").objectStore(DOCS_STORE).getAll();r.onsuccess=()=>res((r.result||[]).sort((a,b)=>b.createdAt-a.createdAt));r.onerror=()=>rej(r.error);});}
+    async function openDocsModal(asAdmin=false){docsAdminMode=Boolean(asAdmin&&isAdmin);document.getElementById("docs-admin-dropzone-wrap").classList.toggle("hidden",!docsAdminMode);closeDocsViewer();await renderDocsList();openModal("modal-documentacion");}
+    function handleDocsDrop(e){e.preventDefault();document.getElementById("docs-dropzone").classList.remove("border-rose-700","bg-rose-50/60");if(docsAdminMode&&e.dataTransfer?.files?.length)handleDocsFiles(e.dataTransfer.files);}
+    async function handleDocsFiles(files){if(!docsAdminMode)return;const db=await openDocsDB();const tx=db.transaction(DOCS_STORE,"readwrite");Array.from(files).forEach(f=>tx.objectStore(DOCS_STORE).put({id:`${Date.now()}_${Math.random().toString(36).slice(2,7)}`,name:f.name,size:f.size,createdAt:Date.now(),blob:f}));tx.oncomplete=async()=>{document.getElementById("docs-file-input").value="";await renderDocsList();showToast("📄 Documento guardado.");};}
+    async function renderDocsList(){const docs=await listDocs();document.getElementById("docs-list-container").innerHTML=docs.length?docs.map(d=>`<div class="p-3.5 rounded-xl border bg-slate-50 flex justify-between items-center text-xs"><div><strong>${escapeHTML(d.name)}</strong><p class="text-[11px] text-slate-500">${Math.max(1,Math.round((d.size||0)/1024))} KB</p></div><div class="flex gap-1.5"><button type="button" onclick="previewDoc('${d.id}')" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white font-bold">Ver</button>${docsAdminMode?`<button type="button" onclick="removeDoc('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold">Borrar</button>`:""}</div></div>`).join(""):`<p class="text-xs text-slate-400 italic text-center py-4">Sin documentos publicados.</p>`;}
+    async function previewDoc(id){const item=(await listDocs()).find(d=>d.id===id);if(!item?.blob)return;if(currentDocUrl)URL.revokeObjectURL(currentDocUrl);currentDocUrl=URL.createObjectURL(item.blob);document.getElementById("docs-viewer-title").textContent=item.name;const dl=document.getElementById("docs-viewer-download");dl.href=currentDocUrl;dl.download=item.name;document.getElementById("docs-viewer-frame").src=currentDocUrl;document.getElementById("docs-viewer-wrap").classList.remove("hidden");}
+    function closeDocsViewer(){document.getElementById("docs-viewer-frame").src="about:blank";document.getElementById("docs-viewer-wrap").classList.add("hidden");if(currentDocUrl){URL.revokeObjectURL(currentDocUrl);currentDocUrl=null;}}
+    async function removeDoc(id){if(!confirm("¿Borrar documento?"))return;const db=await openDocsDB();db.transaction(DOCS_STORE,"readwrite").objectStore(DOCS_STORE).delete(id);closeDocsViewer();await renderDocsList();}
+
+    // --- BAJAS, SANCIONES, RESERVAS Y PDF ---
+    function normalizeSearchText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();}
+    function filterBajasNow(){bajasActiveQuery=document.getElementById("bajas-filter-query")?.value||"";renderBajasAndSanctionsUI();}
+    function clearBajasSearch(){bajasActiveQuery="";const i=document.getElementById("bajas-filter-query");if(i)i.value="";renderBajasAndSanctionsUI();}
+    function switchBajasTab(m){bajasViewMode=m;document.getElementById("tab-bajas-detail").className=m==="detail"?"px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs":"px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600";document.getElementById("tab-bajas-summary").className=m==="summary"?"px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs":"px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600";renderBajasAndSanctionsUI();}
+    function viewPlayerBajasDetail(q){bajasActiveQuery=q;document.getElementById("bajas-filter-query").value=q;switchBajasTab("detail");}
+    function getBookingCancelTiming(b){if(b.cancelada_por==="admin")return{isLate24h:false,hoursBefore:null};if(!b.fecha_anulacion||!b.fecha||b.hora===undefined)return{isLate24h:Boolean(b.baja_tardia_24h),hoursBefore:null};const[y,m,d]=String(b.fecha).split("-").map(Number);const hB=(new Date(y,m-1,d,Number(b.hora)).getTime()-new Date(b.fecha_anulacion).getTime())/3600000;return{isLate24h:hB<24,hoursBefore:Math.max(0,Math.round(hB*10)/10)};}
+    async function openBajasModal(){await loadWeekData();bajasActiveQuery="";const i=document.getElementById("bajas-filter-query");if(i){i.value="";i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();filterBajasNow();}};}switchBajasTab("detail");openModal("modal-bajas");}
+    function renderBajasAndSanctionsUI(){
+      const q=normalizeSearchText(bajasActiveQuery),tokens=q?q.split(" "):[],scope=document.getElementById("bajas-scope-select").value,origin=document.getElementById("bajas-origin-select").value,iso=getISOWeekString(currentMonday);
+      const validS=(activeSanctions||[]).filter(s=>new Date(s.fecha_fin)>new Date());
+      document.getElementById("active-sanctions-container").innerHTML=validS.length?validS.map(s=>`<div class="p-3 rounded-xl border border-rose-300 bg-rose-100/70 flex justify-between text-xs"><strong>${escapeHTML(s.nombre_jugador)} (${s.dias_sancion}d)</strong><button type="button" onclick="liftPlayerSanction('${s.id}')" class="bg-white px-2.5 py-1 border rounded-lg font-bold text-rose-800">Levantar</button></div>`).join(""):`<p class="text-xs text-slate-400 italic bg-slate-50 p-2.5 rounded-xl">Ningún jugador sancionado actualmente.</p>`;
+      let src=(isDemoMode?JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]").filter(b=>b.estado==="cancelada"):[...weekCancelledBookings]);
+      if(scope==="week")src=src.filter(b=>b.semana_iso===iso);
+      const filtered=src.filter(b=>{const isA=b.cancelada_por==="admin",t=getBookingCancelTiming(b);if(origin==="admin"&&!isA)return false;if(origin==="jugador"&&isA)return false;if(origin==="tardia24"&&(isA||!t.isLate24h))return false;if(tokens.length){const n=normalizeSearchText(b.nombre_jugador),e=normalizeSearchText(b.email_jugador);if(!tokens.every(tk=>n.includes(tk)||e.includes(tk)))return false;}return true;});
+      const banner=document.getElementById("bajas-stats-banner");banner.classList.toggle("hidden",!(tokens.length||origin!=="all"||bajasViewMode==="summary"));banner.innerHTML=`Mostrando <strong>${filtered.length}</strong> registro(s).`;
+      const box=document.getElementById("bajas-list-container");
+      if(!filtered.length){box.innerHTML=`<p class="text-center text-xs text-slate-400 py-8">Sin resultados.</p>`;return;}
+      if(bajasViewMode==="summary"){const map={};filtered.forEach(b=>{const k=normalizeSearchText(b.email_jugador)||normalizeSearchText(b.nombre_jugador);if(!map[k])map[k]={nombre:b.nombre_jugador,email:b.email_jugador,j:0,a:0,t:0};map[k].t++;if(b.cancelada_por==="admin")map[k].a++;else map[k].j++;});box.innerHTML=`<table class="w-full text-left text-xs bg-white border rounded-xl"><thead class="bg-slate-100 uppercase text-[10px]"><tr><th class="px-3 py-2">Jugador</th><th class="px-2 py-2 text-center">Jugador</th><th class="px-2 py-2 text-center">Admin</th><th class="px-2 py-2 text-center">Total</th><th class="px-3 py-2 text-right">Detalle</th></tr></thead><tbody>${Object.values(map).sort((a,b)=>b.t-a.t).map(g=>`<tr><td class="px-3 py-2 font-bold">${escapeHTML(g.nombre)}</td><td class="px-2 py-2 text-center">${g.j}</td><td class="px-2 py-2 text-center">${g.a}</td><td class="px-2 py-2 text-center font-extrabold">${g.t}</td><td class="px-3 py-2 text-right"><button type="button" onclick="viewPlayerBajasDetail('${escapeHTML(g.email||g.nombre).replace(/'/g,"\\'")}')" class="px-2 py-1 rounded bg-slate-900 text-white text-[11px] font-bold">Ver</button></td></tr>`).join("")}</tbody></table>`;return;}
+      box.innerHTML=filtered.map(b=>{const t=getBookingCancelTiming(b),esA=b.cancelada_por==="admin";return `<div class="p-3.5 rounded-xl border bg-slate-50 flex flex-col gap-2 text-xs"><div class="flex flex-wrap justify-between gap-2"><div><p class="font-extrabold">${escapeHTML(b.nombre_jugador)} (${escapeHTML(b.email_jugador)})</p><p class="text-[11px] text-slate-500">${b.fecha} · ${String(b.hora).padStart(2,"0")}:00h</p></div><div class="flex gap-1.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${esA?"bg-sky-100 text-sky-800":"bg-amber-100 text-amber-800"}">${esA?"Admin":"Jugador"}</span>${!esA&&t.isLate24h?`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">&lt;24h${t.hoursBefore!==null?` (${t.hoursBefore}h)`:""}</span>`:""}</div></div><div class="flex items-center justify-end gap-1.5 pt-2 border-t"><label class="font-bold">Sancionar:</label><input type="number" id="sanction-days-${b.id}" value="1" min="1" max="365" class="w-12 px-1 py-0.5 rounded border text-center font-bold" /><span>días</span><button type="button" onclick="applyPlayerSanction('${b.id}','${b.email_jugador}','${escapeHTML(b.nombre_jugador)}')" class="bg-rose-900 text-white font-bold px-2.5 py-1 rounded">Aplicar</button></div></div>`;}).join("");
+    }
+    async function applyPlayerSanction(id,email,nombre){const days=parseInt(document.getElementById(`sanction-days-${id}`).value,10)||1;if(!confirm(`¿Sancionar a ${nombre} ${days} día(s)?`))return;const now=new Date(),s={id:String(Date.now()),email_jugador:email.toLowerCase(),nombre_jugador:nombre,dias_sancion:days,fecha_fin:new Date(now.getTime()+days*86400000).toISOString()};if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_sanctions")||"[]").filter(x=>x.email_jugador!==s.email_jugador);all.push(s);localStorage.setItem("demo_frontenis_sanctions",JSON.stringify(all));}await loadWeekData();renderBajasAndSanctionsUI();showToast(`🚫 ${nombre} sancionado.`);}
+    async function liftPlayerSanction(id){if(!confirm("¿Levantar sanción?"))return;if(isDemoMode)localStorage.setItem("demo_frontenis_sanctions",JSON.stringify(JSON.parse(localStorage.getItem("demo_frontenis_sanctions")||"[]").filter(s=>s.id!==id)));await loadWeekData();renderBajasAndSanctionsUI();}
+    async function clearNonSanctionedBajas(){if(!confirm("¿Limpiar bajas no sancionadas?"))return;if(isDemoMode){const sE=new Set((activeSanctions||[]).filter(s=>new Date(s.fecha_fin)>new Date()).map(s=>s.email_jugador.toLowerCase()));localStorage.setItem("demo_frontenis_bookings",JSON.stringify(JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]").filter(b=>b.estado!=="cancelada"||sE.has((b.email_jugador||"").toLowerCase()))));}await loadWeekData();renderBajasAndSanctionsUI();}
+
+    function openBookModal(d,h){document.getElementById("book-date").value=d;document.getElementById("book-hour").value=h;document.getElementById("book-modal-slot").textContent=`${d} · ${formatSlotRange(h,false)}`;document.getElementById("book-name").value=localStorage.getItem("frontenis_last_name")||"";document.getElementById("book-email").value=localStorage.getItem("frontenis_last_email")||"";openModal("modal-book");}
+    async function submitBooking(e){e.preventDefault();const d=document.getElementById("book-date").value,h=parseInt(document.getElementById("book-hour").value,10),n=document.getElementById("book-name").value.trim(),em=document.getElementById("book-email").value.trim().toLowerCase();localStorage.setItem("frontenis_last_name",n);localStorage.setItem("frontenis_last_email",em);if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]");all.push({id:String(Date.now()),semana_iso:getISOWeekString(currentMonday),fecha:d,hora:h,nombre_jugador:n,email_jugador:em,estado:"activa"});localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}closeModal("modal-book");await loadWeekData();showToast("✅ Plaza confirmada.");}
+    async function cancelMyBookingFromGrid(id){if(!confirm("¿Anular tu plaza?"))return;if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]"),x=all.find(i=>i.id===id);if(x){const[y,m,d]=x.fecha.split("-").map(Number);const diffH=(new Date(y,m-1,d,x.hora).getTime()-Date.now())/3600000;x.estado="cancelada";x.cancelada_por="jugador";x.fecha_anulacion=new Date().toISOString();x.baja_tardia_24h=diffH<24;localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}}await loadWeekData();showToast("✅ Reserva anulada.");}
+    function openMyBookingsModal(){document.getElementById("search-email-input").value=localStorage.getItem("frontenis_last_email")||"";openModal("modal-my-bookings");searchMyBookings();}
+    async function searchMyBookings(){const em=(document.getElementById("search-email-input").value||"").trim().toLowerCase(),list=weekBookings.filter(b=>b.email_jugador.toLowerCase()===em);document.getElementById("my-bookings-list").innerHTML=list.length?list.map(b=>`<div class="p-3 rounded-xl border flex justify-between text-xs"><span>${b.fecha} · ${b.hora}:00</span><button type="button" onclick="cancelMyBookingFromGrid('${b.id}');searchMyBookings();" class="text-rose-700 font-bold">Anular</button></div>`).join(""):`<p class="text-xs text-slate-400 text-center py-4">Sin reservas activas.</p>`;}
+    function handleAdminButtonClick(){if(isAdmin){if(confirm("¿Cerrar sesión?")){setAdminState(false);renderSchedule();}}else openModal("modal-admin-login");}
+    function submitAdminLogin(e){e.preventDefault();if(document.getElementById("admin-pass-input").value===clubConfig.admin_password){setAdminState(true);closeModal("modal-admin-login");renderSchedule();showToast("🔓 Admin activado");}else showToast("❌ Contraseña incorrecta");}
+    function setAdminState(a){isAdmin=a;sessionStorage.setItem("frontenis_admin",a?"1":"0");document.getElementById("admin-toolbar").classList.toggle("hidden",!a);}
+    async function changeAdminWeek(d){currentMonday=addDays(currentMonday,d*7);await fetchConfig();await loadWeekData();}
+    function copyWhatsAppWeekLink(){const u=new URL(window.location.href);u.search=`?semana=${getISOWeekString(currentMonday)}`;navigator.clipboard?.writeText(u.toString());showToast("📋 Enlace copiado");}
+    function openAdminSlotModal(d,h){document.getElementById("admin-slot-date").value=d;document.getElementById("admin-slot-hour").value=h;openModal("modal-admin-slot");}
+    async function saveSlotBlock(){const d=document.getElementById("admin-slot-date").value,h=parseInt(document.getElementById("admin-slot-hour").value,10),m=document.getElementById("admin-block-reason").value.trim()||"Partido";if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]");all.push({fecha:d,hora:h,motivo:m});localStorage.setItem("demo_frontenis_blocks",JSON.stringify(all));}closeModal("modal-admin-slot");await loadWeekData();}
+    async function removeSlotBlock(){const d=document.getElementById("admin-slot-date").value,h=parseInt(document.getElementById("admin-slot-hour").value,10);if(isDemoMode)localStorage.setItem("demo_frontenis_blocks",JSON.stringify(JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]").filter(x=>!(x.fecha===d&&x.hora===h))));closeModal("modal-admin-slot");await loadWeekData();}
+
+    function toggleFinSetsRequired() {
+      const np = document.getElementById("fin-no-presentado")?.value || "";
+      const s1 = document.getElementById("fin-set1"), s2 = document.getElementById("fin-set2"), wrap = document.getElementById("fin-sets-wrapper");
+      const isNP = Boolean(np);
+      if (s1) s1.required = !isNP;
+      if (s2) s2.required = !isNP;
+      if (wrap) wrap.classList.toggle("opacity-50", isNP);
+    }
+    function setFinFormDisabled(disabled) {
+      ["fin-no-presentado","fin-set1","fin-set2","fin-set3"].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=disabled;});
+      const saveBtn = document.getElementById("btn-save-fin");
+      if (saveBtn) { saveBtn.disabled = disabled; saveBtn.classList.toggle("opacity-50", disabled); saveBtn.classList.toggle("cursor-not-allowed", disabled); }
+    }
+    function unlockFinalizarForm() { finEditingUnlocked=true; setFinFormDisabled(false); toggleFinSetsRequired(); document.getElementById("fin-locked-banner").classList.add("hidden"); showToast("✏️ Edición desbloqueada."); }
+    function openFinalizarPartidoModal(d,h){
+      document.getElementById("fin-date").value=d; document.getElementById("fin-hour").value=h;
+      const allBl = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]") : [...weekBlocks];
+      const block = allBl.find(x=>x.fecha===d && normalizeSlotValue(x.hora,true)===normalizeSlotValue(h,true)) || weekBlocks.find(x=>x.fecha===d && Number(x.hora)===Number(h));
+      const info = parseMatchTeamsFromMotivo(block?.motivo || "");
+      const localName = info.local || "Local", visitName = info.visitante || "Visitante", matchupLabel = `${localName} vs ${visitName}`;
+      document.getElementById("fin-match-title").textContent = block?.motivo || matchupLabel;
+      document.querySelectorAll(".fin-teams-header").forEach(el => { el.textContent = matchupLabel; el.title = matchupLabel; });
+      const optL = document.getElementById("fin-np-local-opt"), optV = document.getElementById("fin-np-visitante-opt");
+      if (optL) optL.textContent = `Sí · ${localName} no se ha presentado`;
+      if (optV) optV.textContent = `Sí · ${visitName} no se ha presentado`;
+      document.getElementById("fin-no-presentado").value = block?.no_presentado || "";
+      document.getElementById("fin-set1").value = block?.resultado?.set1 || "";
+      document.getElementById("fin-set2").value = block?.resultado?.set2 || "";
+      document.getElementById("fin-set3").value = block?.resultado?.set3 || "";
+      const isFinal = Boolean(block?.finalizado);
+      finEditingUnlocked = !isFinal;
+      document.getElementById("fin-locked-banner").classList.toggle("hidden", !isFinal);
+      setFinFormDisabled(isFinal);
+      if (!isFinal) toggleFinSetsRequired();
+      openModal("modal-finalizar-partido");
+    }
+    async function submitFinalizarPartido(e){
+      e.preventDefault();
+      const d=document.getElementById("fin-date").value, h=parseInt(document.getElementById("fin-hour").value,10);
+      const np = document.getElementById("fin-no-presentado")?.value || "";
+      const s1 = document.getElementById("fin-set1").value.trim(), s2 = document.getElementById("fin-set2").value.trim(), s3 = document.getElementById("fin-set3").value.trim();
+      const res = (s1||s2||s3) ? {set1:s1,set2:s2,set3:s3} : null;
+      if (isDemoMode) {
+        const all = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]");
+        const target = all.find(x=>x.fecha===d && normalizeSlotValue(x.hora,true)===normalizeSlotValue(h,true));
+        if (target) {
+          const sharedKey = target.matchKey || null;
+          all.forEach(item => {
+            const isSame = item === target || (sharedKey && item.matchKey === sharedKey);
+            if (isSame) {
+              item.finalizado = true;
+              if (np) item.no_presentado = np; else delete item.no_presentado;
+              if (res) item.resultado = res; else delete item.resultado;
+            }
+          });
+          localStorage.setItem("demo_frontenis_blocks", JSON.stringify(all));
+        }
+      }
+      closeModal("modal-finalizar-partido"); await loadWeekData();
+      if (document.getElementById("modal-clasificacion")?.classList.contains("flex")) renderClasificacionUI();
+      showToast(np ? "⚠️ Incomparecencia y acta guardadas." : "🏁 Resultado guardado.");
+    }
+
+    function openPdfExportModal(){
+      const container = document.getElementById("pdf-weeks-checkboxes");
+      let tempMon = getMondayOfDate(new Date(currentMonday.getFullYear(), currentMonday.getMonth(), 1)), html = "";
+      for (let i=0; i<6; i++) {
+        const isoW = getISOWeekString(tempMon), sun = addDays(tempMon, 6);
+        html += `<label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer"><input type="checkbox" name="pdf-week-cb" value="${formatDateYMD(tempMon)}" ${isoW===getISOWeekString(currentMonday)?"checked":""} />Semana ${isoW} (${tempMon.getDate()} ${MONTH_NAMES[tempMon.getMonth()]} - ${sun.getDate()} ${MONTH_NAMES[sun.getMonth()]})</label>`;
+        tempMon = addDays(tempMon, 7);
+      }
+      container.innerHTML = html; openModal("modal-pdf-export");
+    }
+    async function executeSelectedPdfExport(){
+      closeModal("modal-pdf-export");
+      const cbs = document.querySelectorAll('input[name="pdf-week-cb"]:checked');
+      if (!cbs.length) { showToast("⚠️ Selecciona al menos una semana."); return; }
+      for (const cb of cbs) await generateSingleWeekPDF(new Date(cb.value));
+    }
+    async function generateSingleWeekPDF(mondayDate){
+      const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation:"landscape", unit:"mm", format:"a4" });
+      const isoW = getISOWeekString(mondayDate), sun = addDays(mondayDate, 6);
+      doc.setFillColor(15,23,42); doc.rect(0,0,297,24,"F"); doc.setTextColor(255,255,255); doc.setFontSize(14);
+      doc.text(`${clubConfig.nombre_club.toUpperCase()} · SEMANA ${isoW}`, 14, 15);
+      const head = [["Horario"]], dayDates = [];
+      for (let i=0; i<7; i++) { const d=addDays(mondayDate,i); dayDates.push(d); head[0].push(`${DAY_NAMES[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`); }
+      const startStr = formatDateYMD(mondayDate), endStr = formatDateYMD(sun);
+      const sB = JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]").filter(b=>b.semana_iso===isoW && b.estado==="activa");
+      const sBl = JSON.parse(localStorage.getItem("demo_frontenis_blocks")||"[]").filter(bl=>bl.fecha>=startStr && bl.fecha<=endStr);
+      const body = [16,17,18,19,20].map(h => [formatSlotRange(h,false), ...dayDates.map(d=>{
+        const ds = formatDateYMD(d), bl = sBl.find(b=>b.fecha===ds && b.hora===h);
+        if (bl) return `[PARTIDO] ${bl.motivo}`;
+        const ps = sB.filter(b=>b.fecha===ds && b.hora===h);
+        return ps.length ? ps.map((p,idx)=>`${idx+1}. ${p.nombre_jugador}`).join("\n") : `Libre (0/${clubConfig.plazas_por_hora})`;
+      })]);
+      doc.autoTable({ startY:30, head, body, theme:"grid", styles:{ fontSize:8 } });
+      doc.save(`Cuadrante_${isoW}.pdf`);
+      showToast(`📄 PDF ${isoW} descargado.`);
+    }
+
+    // --- GESTIÓN DE LIGAS Y ARCHIVO ---
+    const ACTIVE_LEAGUE_KEY = "frontenis_active_league_meta";
+    const ARCHIVED_LEAGUES_KEY = "frontenis_archived_leagues";
+    const CLOSE_LEAGUE_PASS_KEY = "frontenis_close_league_password";
+    let selectedArchivedLeagueId = null;
+
+    function getActiveLeagueMeta() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(ACTIVE_LEAGUE_KEY) || "null");
+        if (saved && saved.name) return saved;
+      } catch (e) {}
+      return { id: "league_actual", name: "Liga de Otoño", createdAt: new Date().toISOString() };
+    }
+
+    function saveActiveLeagueMeta(meta) {
+      localStorage.setItem(ACTIVE_LEAGUE_KEY, JSON.stringify(meta));
+    }
+
+    function getArchivedLeagues() {
+      try {
+        const list = JSON.parse(localStorage.getItem(ARCHIVED_LEAGUES_KEY) || "[]");
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function getLeagueClosePassword() {
+      return localStorage.getItem(CLOSE_LEAGUE_PASS_KEY) || "cerrar1234";
+    }
+
+    function saveLeagueClosePassword() {
+      const val = (document.getElementById("league-close-pass-cfg")?.value || "").trim();
+      if (val.length < 4) { showToast("⚠️ La contraseña debe tener al menos 4 caracteres."); return; }
+      localStorage.setItem(CLOSE_LEAGUE_PASS_KEY, val);
+      showToast("🔐 Contraseña de cierre de liga guardada.");
+    }
+
+    function openLigasModal() {
+      const meta = getActiveLeagueMeta();
+      document.getElementById("new-league-name").value = "";
+      document.getElementById("league-close-pass-cfg").value = getLeagueClosePassword();
+      closeArchivedLeagueViewer();
+      renderLigasModalUI();
+      openModal("modal-gestion-ligas");
+    }
+
+    function submitNewLeagueAdmin(e) {
+      e.preventDefault();
+      const name = (document.getElementById("new-league-name")?.value || "").trim();
+      if (!name) return;
+      const meta = getActiveLeagueMeta();
+      meta.name = name;
+      saveActiveLeagueMeta(meta);
+      document.getElementById("new-league-name").value = "";
+      updateActiveLeagueLabels();
+      renderLigasModalUI();
+      showToast(`🏆 Liga activa actualizada: "${name}".`);
+    }
+
+    function renderLigasModalUI() {
+      const meta = getActiveLeagueMeta();
+      const divs = getStoredDivisions();
+      const eqs = getStoredEquipos();
+      const allBl = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]") : [...weekBlocks];
+      const leagueBlocks = allBl.filter(b => b.hora >= 60 || String(b.motivo || "").startsWith("["));
+
+      document.getElementById("active-league-name-label").textContent = meta.name;
+      document.getElementById("active-league-stats").textContent = `${divs.length} divisiones · ${eqs.length} equipos · ${leagueBlocks.length} partidos`;
+
+      const archived = getArchivedLeagues();
+      const listBox = document.getElementById("archived-leagues-list");
+      if (!archived.length) {
+        listBox.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 p-4 rounded-xl text-center italic">Todavía no hay ligas archivadas.</p>`;
+      } else {
+        listBox.innerHTML = archived.map(arch => {
+          const fecha = arch.closedAt ? new Date(arch.closedAt).toLocaleDateString("es-ES") : "";
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <p class="font-extrabold text-slate-900 text-sm">${escapeHTML(arch.name)}</p>
+                <p class="text-[11px] text-slate-500">Cerrada el ${fecha} · ${(arch.divisions||[]).length} divisiones · ${(arch.teams||[]).length} equipos · ${(arch.matches||[]).length} partidos</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="viewArchivedLeague('${arch.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">Ver histórico</button>
+                <button type="button" onclick="deleteArchivedLeague('${arch.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs">Borrar</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openCloseLeagueConfirmModal() {
+      const meta = getActiveLeagueMeta();
+      document.getElementById("close-league-target-name").textContent = meta.name;
+      document.getElementById("close-league-pass-input").value = "";
+      openModal("modal-close-league-pass");
+    }
+
+    async function confirmCloseAndArchiveLeague(e) {
+      e.preventDefault();
+      const entered = (document.getElementById("close-league-pass-input")?.value || "").trim();
+      const expected = getLeagueClosePassword();
+      if (entered !== expected) {
+        showToast("❌ Contraseña de cierre incorrecta.");
+        return;
+      }
+
+      const meta = getActiveLeagueMeta();
+      const divs = getStoredDivisions();
+      const teams = getStoredEquipos();
+      const allBl = isDemoMode ? JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]") : [...weekBlocks];
+      const leagueMatches = allBl.filter(b => b.hora >= 60 || String(b.motivo || "").startsWith("["));
+
+      const snapshot = {
+        id: `arch_${Date.now()}`,
+        name: meta.name,
+        closedAt: new Date().toISOString(),
+        divisions: divs,
+        teams: teams,
+        matches: leagueMatches
+      };
+
+      const archived = getArchivedLeagues();
+      archived.unshift(snapshot);
+      localStorage.setItem(ARCHIVED_LEAGUES_KEY, JSON.stringify(archived));
+
+      // Resetear datos activos de liga manteniendo entrenamientos entre semana
+      localStorage.setItem("frontenis_club_equipos", JSON.stringify([]));
+      saveStoredDivisions([...DEFAULT_DIVISIONS]);
+      if (isDemoMode) {
+        const remainingBlocks = allBl.filter(b => !(b.hora >= 60 || String(b.motivo || "").startsWith("[")));
+        localStorage.setItem("demo_frontenis_blocks", JSON.stringify(remainingBlocks));
+      }
+
+      saveActiveLeagueMeta({ id: `league_${Date.now()}`, name: "Nueva Liga", createdAt: new Date().toISOString() });
+
+      closeModal("modal-close-league-pass");
+      updateActiveLeagueLabels();
+      syncAllDivisionSelects();
+      await loadWeekData();
+      renderLigasModalUI();
+      showToast(`📦 "${snapshot.name}" archivada. Liga reseteada en blanco.`);
+    }
+
+    function viewArchivedLeague(id) {
+      const arch = getArchivedLeagues().find(a => a.id === id);
+      if (!arch) return;
+      selectedArchivedLeagueId = id;
+      document.getElementById("arch-viewer-title").textContent = `${arch.name} · Archivado`;
+      const sel = document.getElementById("arch-division-select");
+      const divs = arch.divisions && arch.divisions.length ? arch.divisions : [...DEFAULT_DIVISIONS];
+      sel.innerHTML = divs.map(d => `<option value="${escapeHTML(d)}">${escapeHTML(d)}</option>`).join("");
+      document.getElementById("archived-league-viewer").classList.remove("hidden");
+      renderArchivedLeagueStandings();
+    }
+
+    function closeArchivedLeagueViewer() {
+      selectedArchivedLeagueId = null;
+      document.getElementById("archived-league-viewer")?.classList.add("hidden");
+    }
+
+    function deleteArchivedLeague(id) {
+      const archived = getArchivedLeagues();
+      const target = archived.find(a => a.id === id);
+      if (!target) return;
+      if (!confirm(`¿Borrar definitivamente la liga archivada "${target.name}"? Esta acción no se puede deshacer.`)) return;
+
+      const updated = archived.filter(a => a.id !== id);
+      localStorage.setItem(ARCHIVED_LEAGUES_KEY, JSON.stringify(updated));
+
+      if (selectedArchivedLeagueId === id) {
+        closeArchivedLeagueViewer();
+      }
+      renderLigasModalUI();
+      showToast(`🗑️ Liga "${target.name}" eliminada del archivo.`);
+    }
+
+    function renderArchivedLeagueStandings() {
+      const arch = getArchivedLeagues().find(a => a.id === selectedArchivedLeagueId);
+      if (!arch) return;
+      const divName = document.getElementById("arch-division-select")?.value || "";
+      const eqs = (arch.teams || []).filter(e => e.division === divName);
+      const matches = (arch.matches || []).filter(b => parseMatchTeamsFromMotivo(b.motivo).division === divName);
+
+      const table = new Map();
+      const ensure = (name) => {
+        const k = name.toLowerCase();
+        if (!table.has(k)) {
+          const f = eqs.find(e => e.nombre.toLowerCase() === k);
+          table.set(k, { name, pts: 0, pj: 0, pg: 0, pp: 0, np: 0, sg: 0, sp: 0, tg: 0, tp: 0, edadMedia: f?.edadMedia ?? null });
+        }
+        return table.get(k);
+      };
+      eqs.forEach(e => ensure(e.nombre));
+
+      matches.forEach(m => {
+        if (!m.finalizado && !m.no_presentado) return;
+        const info = parseMatchTeamsFromMotivo(m.motivo);
+        const tL = ensure(info.local), tV = ensure(info.visitante);
+        let pL = 0, pV = 0, sL = 0, sV = 0, tgL = 0, tgV = 0;
+        if (m.no_presentado === "local") { tL.np++; tL.pj++; pL = 0; tV.pg++; tV.pj++; pV = 2; }
+        else if (m.no_presentado === "visitante") { tV.np++; tV.pj++; pV = 0; tL.pg++; tL.pj++; pL = 2; }
+        else {
+          [m.resultado?.set1, m.resultado?.set2, m.resultado?.set3].map(parseSetScore).filter(Boolean).forEach(s => {
+            tgL += s.l; tgV += s.v;
+            if (s.l > s.v) sL++; else if (s.v > s.l) sV++;
+          });
+          tL.sg += sL; tL.sp += sV; tL.tg += tgL; tL.tp += tgV;
+          tV.sg += sV; tV.sp += sL; tV.tg += tgV; tV.tp += tgL;
+          tL.pj++; tV.pj++;
+          if (sL > sV) { tL.pg++; tV.pp++; pL = 2; pV = 1; } else { tV.pg++; tL.pp++; pV = 2; pL = 1; }
+        }
+        tL.pts += pL; tV.pts += pV;
+      });
+
+      const ranking = Array.from(table.values()).sort((a, b) => b.pts - a.pts || (b.sg - b.sp) - (a.sg - a.sp) || (b.tg - b.tp) - (a.tg - a.tp));
+      document.getElementById("arch-standings-container").innerHTML = ranking.length
+        ? `<table class="w-full text-left text-xs"><thead class="bg-slate-800 text-white uppercase text-[10px]"><tr><th class="px-3 py-2">#</th><th class="px-3 py-2">Equipo</th><th class="px-2 py-2 text-center">PJ</th><th class="px-2 py-2 text-center">PG</th><th class="px-2 py-2 text-center">PP</th><th class="px-2 py-2 text-center">NP</th><th class="px-2 py-2 text-center">Sets</th><th class="px-2 py-2 text-center">Tantos</th><th class="px-3 py-2 text-center">Pts</th></tr></thead><tbody class="divide-y">${ranking.map((t, i) => `<tr><td class="px-3 py-2 font-bold">${i + 1}</td><td class="px-3 py-2 font-bold">${escapeHTML(t.name)}</td><td class="px-2 py-2 text-center">${t.pj}</td><td class="px-2 py-2 text-center text-emerald-700 font-bold">${t.pg}</td><td class="px-2 py-2 text-center">${t.pp}</td><td class="px-2 py-2 text-center text-rose-700 font-bold">${t.np}</td><td class="px-2 py-2 text-center">${t.sg}-${t.sp}</td><td class="px-2 py-2 text-center">${t.tg}-${t.tp}</td><td class="px-3 py-2 text-center font-extrabold text-rose-900">${t.pts}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="text-xs text-slate-400 p-4 text-center italic">Sin equipos en esta división.</p>`;
+
+      document.getElementById("arch-matches-container").innerHTML = matches.length
+        ? matches.map(m => `<div class="p-2.5 rounded-lg border bg-white flex justify-between items-center"><span><strong>${escapeHTML(m.motivo)}</strong> · ${m.fecha}</span><span class="font-bold text-indigo-800">${m.no_presentado ? `NP ${m.no_presentado}` : (m.resultado ? [m.resultado.set1, m.resultado.set2, m.resultado.set3].filter(Boolean).join(" · ") : "Pendiente")}</span></div>`).join("")
+        : `<p class="text-slate-400 italic">Sin partidos archivados en esta división.</p>`;
+    }
+
+    // --- CALENDARIO PÚBLICO DE LIGA ---
+    function openPublicCalendarioModal() {
+      syncAllDivisionSelects();
+      updateActiveLeagueLabels();
+      const divSel = document.getElementById("cal-division-filter");
+      if (divSel) divSel.value = "TODAS";
+      const stSel = document.getElementById("cal-status-filter");
+      if (stSel) stSel.value = "TODOS";
+      renderPublicCalendarioUI();
+      openModal("modal-calendario-publico");
+    }
+
+    function renderPublicCalendarioUI() {
+      const box = document.getElementById("public-calendario-container");
+      if (!box) return;
+      const divFilter = document.getElementById("cal-division-filter")?.value || "TODAS";
+      const statusFilter = document.getElementById("cal-status-filter")?.value || "TODOS";
+
+      const raw = isDemoMode
+        ? JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]")
+        : [...weekBlocks];
+
+      let matches = raw.filter(b => b.hora >= 60 || String(b.motivo || "").startsWith("["));
+      if (divFilter !== "TODAS") {
+        matches = matches.filter(b => parseMatchTeamsFromMotivo(b.motivo).division === divFilter);
+      }
+      if (statusFilter === "PENDIENTES") {
+        matches = matches.filter(b => !b.finalizado && !b.aplazado);
+      } else if (statusFilter === "FINALIZADOS") {
+        matches = matches.filter(b => Boolean(b.finalizado));
+      } else if (statusFilter === "APLAZADOS") {
+        matches = matches.filter(b => Boolean(b.aplazado));
+      }
+
+      if (!matches.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 p-6 rounded-xl text-center italic">No hay partidos de liga para este filtro.</p>`;
+        return;
+      }
+
+      matches.sort((a, b) => `${a.fecha}_${String(normalizeSlotValue(a.hora, a.hora >= 60)).padStart(4, "0")}`.localeCompare(`${b.fecha}_${String(normalizeSlotValue(b.hora, b.hora >= 60)).padStart(4, "0")}`));
+
+      const byDate = {};
+      matches.forEach(m => {
+        if (!byDate[m.fecha]) byDate[m.fecha] = [];
+        byDate[m.fecha].push(m);
+      });
+
+      box.innerHTML = Object.entries(byDate).map(([dateStr, list]) => {
+        const [y, mo, d] = dateStr.split("-").map(Number);
+        const dayObj = new Date(y, mo - 1, d);
+        const dayLabel = `${DAY_NAMES[dayObj.getDay()]} ${d} de ${MONTH_NAMES[mo - 1]} ${y}`;
+        const cards = list.map(m => {
+          const info = parseMatchTeamsFromMotivo(m.motivo);
+          const st = getDivisionBadgeStyle(info.division || "");
+          const isFinal = Boolean(m.finalizado);
+          const isAplaz = Boolean(m.aplazado);
+          const stateBadge = isFinal
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">Finalizado</span>`
+            : isAplaz
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white">Aplazado</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Pendiente</span>`;
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-white ${st.border} space-y-1 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-extrabold text-slate-900">${formatSlotRange(m.hora, m.hora >= 60)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${st.bg} ${st.text}">${escapeHTML(info.division)}</span>
+                </div>
+                ${stateBadge}
+              </div>
+              <p class="font-bold text-slate-800">${escapeHTML(info.local)} vs ${escapeHTML(info.visitante)}</p>
+              ${formatSetsBadge(m)}
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg">${dayLabel}</h4>
+            <div class="space-y-2">${cards}</div>
+          </div>
+        `;
+      }).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openModal(id){const el=document.getElementById(id);el.classList.remove("hidden");el.classList.add("flex");}
+    function closeModal(id){const el=document.getElementById(id);el.classList.add("hidden");el.classList.remove("flex");}
+    function showToast(msg){const t=document.getElementById("toast");document.getElementById("toast-msg").textContent=msg;t.classList.remove("hidden");t.classList.add("flex");setTimeout(()=>{t.classList.add("hidden");t.classList.remove("flex");},3500);}
+    function escapeHTML(str){return String(str||"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));}
+  </script>
+</body>
+</html>
