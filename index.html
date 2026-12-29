@@ -208,7 +208,6 @@
         </button>
       </div>
 
-      <!-- LIGA ACTIVA -->
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -236,13 +235,11 @@
         </div>
       </div>
 
-      <!-- LIGAS ARCHIVADAS -->
       <div class="space-y-3">
         <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Ligas Archivadas (Histórico)</h4>
         <div id="archived-leagues-list" class="space-y-2.5"></div>
       </div>
 
-      <!-- VISOR DE LIGA ARCHIVADA -->
       <div id="archived-league-viewer" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
         <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
           <div>
@@ -653,6 +650,28 @@
     </div>
   </div>
 
+  <!-- MODAL NUEVA CONTRASEÑA (RECUPERACIÓN SUPABASE) -->
+  <div id="modal-reset-password" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Nueva contraseña</h3>
+        <button type="button" onclick="closeModal('modal-reset-password')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Has accedido desde el enlace de recuperación. Escribe tu nueva contraseña de administrador.</p>
+      <form onsubmit="submitNewPasswordFromRecovery(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nueva contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="new-recovery-pass" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Confirmar contraseña</label>
+          <input type="password" id="new-recovery-pass-confirm" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm">Guardar contraseña</button>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL ADMIN SLOT -->
   <div id="modal-admin-slot" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
@@ -864,10 +883,50 @@
       return !error && Boolean(data);
     }
 
+    function listenPasswordRecovery() {
+      if (!supabaseClient) return;
+      supabaseClient.auth.onAuthStateChange((event) => {
+        if (event === "PASSWORD_RECOVERY") {
+          openModal("modal-reset-password");
+        }
+      });
+    }
+
+    async function submitNewPasswordFromRecovery(e) {
+      e.preventDefault();
+      const pass1 = document.getElementById("new-recovery-pass").value;
+      const pass2 = document.getElementById("new-recovery-pass-confirm").value;
+
+      if (pass1.length < 6) {
+        showToast("⚠️ La contraseña debe tener al menos 6 caracteres.");
+        return;
+      }
+      if (pass1 !== pass2) {
+        showToast("❌ Las contraseñas no coinciden.");
+        return;
+      }
+
+      const { error } = await supabaseClient.auth.updateUser({ password: pass1 });
+      if (error) {
+        showToast("❌ Error al actualizar la contraseña: " + error.message);
+        return;
+      }
+
+      document.getElementById("new-recovery-pass").value = "";
+      document.getElementById("new-recovery-pass-confirm").value = "";
+      closeModal("modal-reset-password");
+
+      const isSupaAdmin = await checkSupabaseAdminSession();
+      setAdminState(isSupaAdmin);
+      await loadWeekData();
+      showToast("✅ Contraseña actualizada correctamente.");
+    }
+
     window.addEventListener("DOMContentLoaded", async () => {
       if (window.lucide) lucide.createIcons();
       if (APP_CREDENTIALS.SUPABASE_URL && APP_CREDENTIALS.SUPABASE_ANON_KEY && APP_CREDENTIALS.SUPABASE_ANON_KEY !== "PEGA_AQUI_TU_PUBLISHABLE_KEY" && window.supabase) {
         supabaseClient = window.supabase.createClient(APP_CREDENTIALS.SUPABASE_URL, APP_CREDENTIALS.SUPABASE_ANON_KEY);
+        listenPasswordRecovery();
       } else {
         isDemoMode = true;
         document.getElementById("demo-badge").classList.remove("hidden");
@@ -1010,13 +1069,11 @@
           return { start, end, isMatch };
         };
 
-        // Add all blocks for the day
         dayBlocks.forEach(b => {
           const r = getBlockRange(b);
           dayItems.push({ type: "block", start: r.start, end: r.end, isMatch: r.isMatch, block: b });
         });
 
-        // Add training hours ONLY if they do not overlap any active block (replaces 60m training with 75m match cleanly)
         if (isDayEnabled) {
           daySched.horas.forEach(h => {
             const hStart = Number(h) * 60;
@@ -1043,7 +1100,6 @@
           if (item.type === "block") {
             const block = item.block;
             const isReprog = Boolean(block.matchKey) || String(block.motivo || "").includes("[Reprogramado]");
-            const info = parseMatchTeamsFromMotivo(block.motivo);
             const isFinal = Boolean(block.finalizado);
             card.className = `rounded-xl p-3 border space-y-1.5 ${isFinal ? "bg-indigo-50/90 border-indigo-300" : isReprog ? "bg-sky-50 border-sky-300" : "bg-rose-50 border-rose-200"}`;
             const badgeText = isFinal ? "Finalizado" : isReprog ? "Partido Reprogramado" : "Partido";
@@ -1425,11 +1481,9 @@
       const updatedDivs = divs.map(d => d === oldName ? newName : d);
       saveStoredDivisions(updatedDivs);
 
-      // Actualizar equipos guardados
       const eqs = getStoredEquipos().map(eq => eq.division === oldName ? { ...eq, division: newName } : eq);
       localStorage.setItem("frontenis_club_equipos", JSON.stringify(eqs));
 
-      // Actualizar motivos de partidos guardados en modo local
       if (isDemoMode) {
         const blocks = JSON.parse(localStorage.getItem("demo_frontenis_blocks") || "[]").map(b => {
           const m = String(b.motivo || "");
@@ -1953,7 +2007,6 @@
       archived.unshift(snapshot);
       localStorage.setItem(ARCHIVED_LEAGUES_KEY, JSON.stringify(archived));
 
-      // Resetear datos activos de liga manteniendo entrenamientos entre semana
       localStorage.setItem("frontenis_club_equipos", JSON.stringify([]));
       saveStoredDivisions([...DEFAULT_DIVISIONS]);
       if (isDemoMode) {
