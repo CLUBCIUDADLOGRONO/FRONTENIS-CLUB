@@ -32,8 +32,8 @@
 
   <script>
     const APP_CREDENTIALS = {
-      SUPABASE_URL: "",
-      SUPABASE_ANON_KEY: "",
+      SUPABASE_URL: "https://vanvrxrkbmmtryfsqkzh.supabase.co",
+      SUPABASE_ANON_KEY: "sb_publishable_EFzqHRsBWbGwIL4IXSF6eA_t7r4M2ox",
       EMAILJS_PUBLIC_KEY: "",
       EMAILJS_SERVICE_ID: "",
       EMAILJS_TEMPLATE_ID: ""
@@ -632,12 +632,22 @@
     </div>
   </div>
 
-  <!-- MODAL ADMIN LOGIN -->
+  <!-- MODAL ADMIN LOGIN (SUPABASE AUTH: CORREO + CONTRASEÑA) -->
   <div id="modal-admin-login" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-slate-900">Acceso Administrador</h3><button type="button" onclick="closeModal('modal-admin-login')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Acceso Administrador</h3>
+        <button type="button" onclick="closeModal('modal-admin-login')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
       <form onsubmit="submitAdminLogin(event)" class="space-y-3">
-        <div><label class="block text-xs font-bold text-slate-700 mb-1">Contraseña Admin</label><input type="password" id="admin-pass-input" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" /><p class="text-[11px] text-slate-400 mt-1">Por defecto: <strong>admin1234</strong></p></div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Correo Administrador</label>
+          <input type="email" id="admin-email-input" required placeholder="admin@club.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
+          <input type="password" id="admin-pass-input" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">Entrar al Panel</button>
       </form>
     </div>
@@ -665,7 +675,7 @@
         <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">Configurando la <strong id="cfg-week-label">Semana Actual</strong> hora por hora para cada día.</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Club</label><input type="text" id="cfg-name" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">Contraseña Admin</label><input type="text" id="cfg-pass" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Contraseña Admin (solo Modo Local)</label><input type="text" id="cfg-pass" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
         </div>
         <div><label class="block text-xs font-bold text-slate-700 mb-1.5">Días y Horas independientes</label><div id="cfg-days-schedule-list" class="space-y-2.5 border border-slate-200 rounded-xl p-3 bg-slate-50/70"></div></div>
         <div class="grid grid-cols-3 gap-3">
@@ -842,9 +852,21 @@
     const DAY_NAMES = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
     const MONTH_NAMES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 
+    async function checkSupabaseAdminSession() {
+      if (!supabaseClient) return false;
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session?.user) return false;
+      const { data, error } = await supabaseClient
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      return !error && Boolean(data);
+    }
+
     window.addEventListener("DOMContentLoaded", async () => {
       if (window.lucide) lucide.createIcons();
-      if (APP_CREDENTIALS.SUPABASE_URL && APP_CREDENTIALS.SUPABASE_ANON_KEY && window.supabase) {
+      if (APP_CREDENTIALS.SUPABASE_URL && APP_CREDENTIALS.SUPABASE_ANON_KEY && APP_CREDENTIALS.SUPABASE_ANON_KEY !== "PEGA_AQUI_TU_PUBLISHABLE_KEY" && window.supabase) {
         supabaseClient = window.supabase.createClient(APP_CREDENTIALS.SUPABASE_URL, APP_CREDENTIALS.SUPABASE_ANON_KEY);
       } else {
         isDemoMode = true;
@@ -855,7 +877,12 @@
       const weekParam = new URLSearchParams(window.location.search).get("semana");
       if (weekParam && /^\d{4}-W\d{2}$/.test(weekParam)) currentMonday = getMondayFromISOWeek(weekParam);
       else { const today = new Date(); if (today.getDay() === 0) today.setDate(today.getDate()+1); currentMonday = getMondayOfDate(today); }
-      if (sessionStorage.getItem("frontenis_admin") === "1") setAdminState(true);
+      if (!isDemoMode) {
+        const isSupaAdmin = await checkSupabaseAdminSession();
+        setAdminState(isSupaAdmin);
+      } else if (sessionStorage.getItem("frontenis_admin") === "1") {
+        setAdminState(true);
+      }
       syncAllDivisionSelects();
       await fetchConfig();
       await loadWeekData();
@@ -1119,7 +1146,7 @@
       };
 
       if (!isDemoMode) {
-        await supabaseClient.from("configuracion_club").update({ nombre_club: updated.nombre_club, admin_password: updated.admin_password }).eq("id", 1);
+        await supabaseClient.from("configuracion_club").update({ nombre_club: updated.nombre_club }).eq("id", 1);
         await supabaseClient.from("configuracion_semanas").upsert({ semana_iso: isoWeek, dias_habilitados: selectedDays, hora_inicio: minStart, hora_fin: maxEnd, horarios_por_dia: horariosPorDia, plazas_por_hora: updated.plazas_por_hora, max_reservas_semana: updated.max_reservas_semana, margen_anulacion_horas: updated.margen_anulacion_horas }, { onConflict: "semana_iso" });
       } else {
         globalClubConfig.nombre_club = updated.nombre_club;
@@ -1628,9 +1655,69 @@
     async function cancelMyBookingFromGrid(id){if(!confirm("¿Anular tu plaza?"))return;if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]"),x=all.find(i=>i.id===id);if(x){const[y,m,d]=x.fecha.split("-").map(Number);const diffH=(new Date(y,m-1,d,x.hora).getTime()-Date.now())/3600000;x.estado="cancelada";x.cancelada_por="jugador";x.fecha_anulacion=new Date().toISOString();x.baja_tardia_24h=diffH<24;localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}}await loadWeekData();showToast("✅ Reserva anulada.");}
     function openMyBookingsModal(){document.getElementById("search-email-input").value=localStorage.getItem("frontenis_last_email")||"";openModal("modal-my-bookings");searchMyBookings();}
     async function searchMyBookings(){const em=(document.getElementById("search-email-input").value||"").trim().toLowerCase(),list=weekBookings.filter(b=>b.email_jugador.toLowerCase()===em);document.getElementById("my-bookings-list").innerHTML=list.length?list.map(b=>`<div class="p-3 rounded-xl border flex justify-between text-xs"><span>${b.fecha} · ${b.hora}:00</span><button type="button" onclick="cancelMyBookingFromGrid('${b.id}');searchMyBookings();" class="text-rose-700 font-bold">Anular</button></div>`).join(""):`<p class="text-xs text-slate-400 text-center py-4">Sin reservas activas.</p>`;}
-    function handleAdminButtonClick(){if(isAdmin){if(confirm("¿Cerrar sesión?")){setAdminState(false);renderSchedule();}}else openModal("modal-admin-login");}
-    function submitAdminLogin(e){e.preventDefault();if(document.getElementById("admin-pass-input").value===clubConfig.admin_password){setAdminState(true);closeModal("modal-admin-login");renderSchedule();showToast("🔓 Admin activado");}else showToast("❌ Contraseña incorrecta");}
-    function setAdminState(a){isAdmin=a;sessionStorage.setItem("frontenis_admin",a?"1":"0");document.getElementById("admin-toolbar").classList.toggle("hidden",!a);}
+
+    async function handleAdminButtonClick() {
+      if (isAdmin) {
+        if (!confirm("¿Cerrar sesión de administrador?")) return;
+        if (supabaseClient) await supabaseClient.auth.signOut();
+        setAdminState(false);
+        renderSchedule();
+        showToast("🔒 Sesión cerrada");
+      } else {
+        openModal("modal-admin-login");
+      }
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const email = (document.getElementById("admin-email-input")?.value || "").trim();
+      const password = document.getElementById("admin-pass-input")?.value || "";
+
+      if (isDemoMode || !supabaseClient) {
+        if (password === clubConfig.admin_password) {
+          setAdminState(true);
+          closeModal("modal-admin-login");
+          renderSchedule();
+          showToast("🔓 Admin activado (Modo Local)");
+        } else {
+          showToast("❌ Contraseña incorrecta");
+        }
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error || !data?.user) {
+        showToast("❌ Correo o contraseña incorrectos");
+        return;
+      }
+
+      const { data: adminRow, error: adminErr } = await supabaseClient
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      if (adminErr || !adminRow) {
+        await supabaseClient.auth.signOut();
+        showToast("⛔ Este usuario no está autorizado como administrador");
+        return;
+      }
+
+      document.getElementById("admin-pass-input").value = "";
+      setAdminState(true);
+      closeModal("modal-admin-login");
+      await loadWeekData();
+      showToast("🔓 Sesión de administrador iniciada");
+    }
+
+    function setAdminState(a) {
+      isAdmin = a;
+      sessionStorage.setItem("frontenis_admin", a ? "1" : "0");
+      document.getElementById("admin-toolbar").classList.toggle("hidden", !a);
+      const lbl = document.getElementById("text-admin-btn");
+      if (lbl) lbl.textContent = a ? "Salir" : "Admin";
+    }
+
     async function changeAdminWeek(d){currentMonday=addDays(currentMonday,d*7);await fetchConfig();await loadWeekData();}
     function copyWhatsAppWeekLink(){const u=new URL(window.location.href);u.search=`?semana=${getISOWeekString(currentMonday)}`;navigator.clipboard?.writeText(u.toString());showToast("📋 Enlace copiado");}
     function openAdminSlotModal(d,h){document.getElementById("admin-slot-date").value=d;document.getElementById("admin-slot-hour").value=h;openModal("modal-admin-slot");}
