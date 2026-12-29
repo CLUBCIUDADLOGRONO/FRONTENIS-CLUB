@@ -34,9 +34,9 @@
     const APP_CREDENTIALS = {
       SUPABASE_URL: "https://vanvrxrkbmmtryfsqkzh.supabase.co",
       SUPABASE_ANON_KEY: "sb_publishable_EFzqHRsBWbGwIL4IXSF6eA_t7r4M2ox",
-      EMAILJS_PUBLIC_KEY: "",
-      EMAILJS_SERVICE_ID: "",
-      EMAILJS_TEMPLATE_ID: ""
+      EMAILJS_PUBLIC_KEY: "nq6MCqqy6r6RIx_-8",
+      EMAILJS_SERVICE_ID: "service_41gessk",
+      EMAILJS_TEMPLATE_ID: "template_d6z4cxr"
     };
   </script>
 
@@ -822,7 +822,7 @@
   </div>
 
   <script>
-    let supabaseClient = null, isDemoMode = false, isAdmin = false;
+    let supabaseClient = null, isDemoMode = false, isAdmin = false, emailjsReady = false;
     let globalClubConfig = {
       nombre_club: "Club Frontenis", admin_password: "admin1234", dias_habilitados: [1, 2, 3],
       hora_inicio: 16, hora_fin: 21,
@@ -870,6 +870,46 @@
     let bajasActiveQuery = "", bajasViewMode = "detail", clasificacionAdminMode = false, finEditingUnlocked = true;
     const DAY_NAMES = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
     const MONTH_NAMES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+
+    function initEmailJS() {
+      if (
+        window.emailjs &&
+        APP_CREDENTIALS.EMAILJS_PUBLIC_KEY &&
+        APP_CREDENTIALS.EMAILJS_SERVICE_ID &&
+        APP_CREDENTIALS.EMAILJS_TEMPLATE_ID
+      ) {
+        try {
+          window.emailjs.init({ publicKey: APP_CREDENTIALS.EMAILJS_PUBLIC_KEY });
+          emailjsReady = true;
+        } catch (err) {
+          console.warn("Error inicializando EmailJS:", err);
+          emailjsReady = false;
+        }
+      }
+    }
+
+    async function sendBookingEmail({ toEmail, toName, subject, mensaje, fecha, hora }) {
+      if (!emailjsReady || !toEmail) return false;
+      try {
+        await window.emailjs.send(
+          APP_CREDENTIALS.EMAILJS_SERVICE_ID,
+          APP_CREDENTIALS.EMAILJS_TEMPLATE_ID,
+          {
+            to_email: toEmail,
+            to_name: toName || "Jugador/a",
+            subject: subject,
+            mensaje: mensaje,
+            fecha: fecha,
+            hora: hora,
+            club_name: clubConfig.nombre_club || "Club Frontenis"
+          }
+        );
+        return true;
+      } catch (err) {
+        console.warn("No se pudo enviar correo EmailJS:", err);
+        return false;
+      }
+    }
 
     async function checkSupabaseAdminSession() {
       if (!supabaseClient) return false;
@@ -924,6 +964,7 @@
 
     window.addEventListener("DOMContentLoaded", async () => {
       if (window.lucide) lucide.createIcons();
+      initEmailJS();
       if (APP_CREDENTIALS.SUPABASE_URL && APP_CREDENTIALS.SUPABASE_ANON_KEY && APP_CREDENTIALS.SUPABASE_ANON_KEY !== "PEGA_AQUI_TU_PUBLISHABLE_KEY" && window.supabase) {
         supabaseClient = window.supabase.createClient(APP_CREDENTIALS.SUPABASE_URL, APP_CREDENTIALS.SUPABASE_ANON_KEY);
         listenPasswordRecovery();
@@ -1705,8 +1746,57 @@
     async function clearNonSanctionedBajas(){if(!confirm("¿Limpiar bajas no sancionadas?"))return;if(isDemoMode){const sE=new Set((activeSanctions||[]).filter(s=>new Date(s.fecha_fin)>new Date()).map(s=>s.email_jugador.toLowerCase()));localStorage.setItem("demo_frontenis_bookings",JSON.stringify(JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]").filter(b=>b.estado!=="cancelada"||sE.has((b.email_jugador||"").toLowerCase()))));}await loadWeekData();renderBajasAndSanctionsUI();}
 
     function openBookModal(d,h){document.getElementById("book-date").value=d;document.getElementById("book-hour").value=h;document.getElementById("book-modal-slot").textContent=`${d} · ${formatSlotRange(h,false)}`;document.getElementById("book-name").value=localStorage.getItem("frontenis_last_name")||"";document.getElementById("book-email").value=localStorage.getItem("frontenis_last_email")||"";openModal("modal-book");}
-    async function submitBooking(e){e.preventDefault();const d=document.getElementById("book-date").value,h=parseInt(document.getElementById("book-hour").value,10),n=document.getElementById("book-name").value.trim(),em=document.getElementById("book-email").value.trim().toLowerCase();localStorage.setItem("frontenis_last_name",n);localStorage.setItem("frontenis_last_email",em);if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]");all.push({id:String(Date.now()),semana_iso:getISOWeekString(currentMonday),fecha:d,hora:h,nombre_jugador:n,email_jugador:em,estado:"activa"});localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}closeModal("modal-book");await loadWeekData();showToast("✅ Plaza confirmada.");}
-    async function cancelMyBookingFromGrid(id){if(!confirm("¿Anular tu plaza?"))return;if(isDemoMode){const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]"),x=all.find(i=>i.id===id);if(x){const[y,m,d]=x.fecha.split("-").map(Number);const diffH=(new Date(y,m-1,d,x.hora).getTime()-Date.now())/3600000;x.estado="cancelada";x.cancelada_por="jugador";x.fecha_anulacion=new Date().toISOString();x.baja_tardia_24h=diffH<24;localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}}await loadWeekData();showToast("✅ Reserva anulada.");}
+    async function submitBooking(e){
+      e.preventDefault();
+      const d=document.getElementById("book-date").value,h=parseInt(document.getElementById("book-hour").value,10),n=document.getElementById("book-name").value.trim(),em=document.getElementById("book-email").value.trim().toLowerCase();
+      const iso=getISOWeekString(currentMonday);
+      localStorage.setItem("frontenis_last_name",n);localStorage.setItem("frontenis_last_email",em);
+      if(!isDemoMode){
+        const { error } = await supabaseClient.from("reservas").insert([{ semana_iso:iso, fecha:d, hora:h, nombre_jugador:n, email_jugador:em, estado:"activa" }]);
+        if (error) { showToast("❌ Error al guardar la reserva: " + error.message); return; }
+      } else {
+        const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]");
+        all.push({id:String(Date.now()),semana_iso:iso,fecha:d,hora:h,nombre_jugador:n,email_jugador:em,estado:"activa"});
+        localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));
+      }
+      closeModal("modal-book");
+      await loadWeekData();
+      const horaTxt = formatSlotRange(h,false);
+      const sent = await sendBookingEmail({
+        toEmail: em,
+        toName: n,
+        subject: `Reserva confirmada · ${clubConfig.nombre_club}`,
+        mensaje: "Tu plaza de entrenamiento ha quedado confirmada.",
+        fecha: d,
+        hora: horaTxt
+      });
+      showToast(sent ? "✅ Plaza confirmada y correo enviado." : "✅ Plaza confirmada.");
+    }
+    async function cancelMyBookingFromGrid(id){
+      if(!confirm("¿Anular tu plaza?"))return;
+      const target = weekBookings.find(b => String(b.id) === String(id));
+      if(!isDemoMode){
+        const { error } = await supabaseClient.from("reservas").update({ estado:"cancelada", cancelada_por:"jugador", fecha_anulacion:new Date().toISOString() }).eq("id",id);
+        if (error) { showToast("❌ Error al anular: " + error.message); return; }
+      } else {
+        const all=JSON.parse(localStorage.getItem("demo_frontenis_bookings")||"[]"),x=all.find(i=>String(i.id)===String(id));
+        if(x){const[y,m,d]=x.fecha.split("-").map(Number);const diffH=(new Date(y,m-1,d,x.hora).getTime()-Date.now())/3600000;x.estado="cancelada";x.cancelada_por="jugador";x.fecha_anulacion=new Date().toISOString();x.baja_tardia_24h=diffH<24;localStorage.setItem("demo_frontenis_bookings",JSON.stringify(all));}
+      }
+      await loadWeekData();
+      if(target?.email_jugador){
+        const sent = await sendBookingEmail({
+          toEmail: target.email_jugador,
+          toName: target.nombre_jugador,
+          subject: `Reserva anulada · ${clubConfig.nombre_club}`,
+          mensaje: "Tu plaza de entrenamiento ha sido anulada correctamente.",
+          fecha: target.fecha,
+          hora: formatSlotRange(target.hora,false)
+        });
+        showToast(sent ? "✅ Reserva anulada y correo enviado." : "✅ Reserva anulada.");
+      } else {
+        showToast("✅ Reserva anulada.");
+      }
+    }
     function openMyBookingsModal(){document.getElementById("search-email-input").value=localStorage.getItem("frontenis_last_email")||"";openModal("modal-my-bookings");searchMyBookings();}
     async function searchMyBookings(){const em=(document.getElementById("search-email-input").value||"").trim().toLowerCase(),list=weekBookings.filter(b=>b.email_jugador.toLowerCase()===em);document.getElementById("my-bookings-list").innerHTML=list.length?list.map(b=>`<div class="p-3 rounded-xl border flex justify-between text-xs"><span>${b.fecha} · ${b.hora}:00</span><button type="button" onclick="cancelMyBookingFromGrid('${b.id}');searchMyBookings();" class="text-rose-700 font-bold">Anular</button></div>`).join(""):`<p class="text-xs text-slate-400 text-center py-4">Sin reservas activas.</p>`;}
 
